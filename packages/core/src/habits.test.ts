@@ -209,3 +209,36 @@ describe("focus metrics", () => {
     expect(h[11]).toBe(2800);
   });
 });
+
+import { dayCells, periodProgress } from "./index";
+
+describe("dayCells / periodProgress", () => {
+  const def: HabitDef = { rule: { type: "weekdays", days: [1, 3] }, startDate: "2026-11-02", tolerance: { quota: 1, period: "month" } };
+  it("maps each day to a display state", () => {
+    const logs: HabitLog[] = [
+      { date: "2026-11-02", status: "done" },
+      { date: "2026-11-04", status: "excused", excuseTag: "illness" },
+      { date: "2026-11-09", status: "skipped" },
+      { date: "2026-11-18", status: "done" },
+    ];
+    const c = dayCells(def, logs, "2026-11-01", "2026-11-19", "2026-11-18");
+    expect(c["2026-11-01"]).toBe("off"); // before start
+    expect(c["2026-11-02"]).toBe("done");
+    expect(c["2026-11-03"]).toBe("off"); // not scheduled
+    expect(c["2026-11-04"]).toBe("excused");
+    expect(c["2026-11-09"]).toBe("skipped");
+    expect(c["2026-11-11"]).toBe("missed"); // scheduled, no log, past
+    expect(c["2026-11-16"]).toBe("missed");
+    expect(c["2026-11-18"]).toBe("done"); // today, logged
+    expect(c["2026-11-19"]).toBe("off"); // future
+  });
+  it("today is pending until logged", () => {
+    expect(dayCells(def, [], "2026-11-18", "2026-11-18", "2026-11-18")["2026-11-18"]).toBe("pending");
+  });
+  it("flexible progress counts done days in the current week", () => {
+    const d: HabitDef = { rule: { type: "x_per_week", count: 3 }, startDate: "2026-11-02" };
+    const p = periodProgress(d, [{ date: "2026-11-16", status: "done" }, { date: "2026-11-17", status: "done" }, { date: "2026-11-10", status: "done" }], "2026-11-18");
+    expect(p).toMatchObject({ count: 2, target: 3, start: "2026-11-16", end: "2026-11-22" });
+    expect(periodProgress(def, [], "2026-11-18")).toBeNull();
+  });
+});

@@ -266,3 +266,44 @@ export function excuseBreakdown(logs: HabitLog[], from?: DateStr, to?: DateStr):
 }
 
 export { isScheduledDay };
+
+// ---------- per-day cells (heatmaps, strips) ----------
+
+export type DayCell = "done" | "excused" | "skipped" | "missed" | "pending" | "off";
+
+/**
+ * Status of every day in [from, to] for display:
+ * "off" = not scheduled / before start / after end / paused / in the future.
+ * Flexible habits (x per week/month) have no fixed days, so only logged days show.
+ */
+export function dayCells(def: HabitDef, logs: HabitLog[], from: DateStr, to: DateStr, today: DateStr): Record<DateStr, DayCell> {
+  const eff = resolveLogs(def, logs);
+  const out: Record<DateStr, DayCell> = {};
+  const flexible = isFlexible(def.rule);
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const e = eff.get(d);
+    if (d > today || d < def.startDate || (def.endDate && d > def.endDate) || isPaused(def, d)) {
+      out[d] = e === "done" ? "done" : "off";
+      continue;
+    }
+    if (e === "done" || e === "excused" || e === "skipped") out[d] = e;
+    else if (flexible) out[d] = e === "missed" ? "missed" : "off";
+    else if (!isScheduledDay(def.rule, d, def)) out[d] = "off";
+    else if (e === "missed") out[d] = "missed";
+    else out[d] = d === today ? "pending" : "missed";
+  }
+  return out;
+}
+
+/** Progress inside the current week/month for flexible habits ("2 of 3 this week"). */
+export function periodProgress(def: HabitDef, logs: HabitLog[], today: DateStr): { count: number; target: number; start: DateStr; end: DateStr } | null {
+  if (!isFlexible(def.rule)) return null;
+  const eff = resolveLogs(def, logs);
+  const p = periodOf(def.rule, today, def.weekStart ?? 1);
+  let count = 0;
+  for (let d = p.start; d <= p.end; d = addDays(d, 1)) {
+    const e = eff.get(d);
+    if (e === "done" || e === "excused") count++;
+  }
+  return { count, target: def.rule.count, start: p.start, end: p.end };
+}

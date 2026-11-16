@@ -30,6 +30,8 @@ export class FocusDB extends Dexie {
       changes: "id, table, recordId, field, hlc",
       meta: "key",
     });
+    // v2: habits get an archived index
+    this.version(2).stores({ habits: "id, archived, startDate, updatedAt, deletedAt" });
   }
 }
 
