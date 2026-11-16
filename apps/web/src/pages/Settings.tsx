@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { PomodoroConfig } from "@focusdeck/core";
 import { LANGS, setLang, type Lang } from "../i18n";
+import { NumberInput } from "../components/NumberInput";
 import { SyncSettings } from "../components/SyncSettings";
 import { repo, timer } from "../data";
 import { MAX_DAY_END_MIN, formatHm, getDayEndMinutes, parseHm, setDayEndMinutes } from "../lib/prefs";
@@ -74,16 +75,7 @@ export function Settings() {
           {NUMS.map((n) => (
             <label className="field" key={n.key}>
               <span>{t(n.label)}</span>
-              <input
-                type="number"
-                min={n.min}
-                max={n.max}
-                value={cfg[n.key]}
-                onChange={(e) => {
-                  const v = Math.round(Number(e.target.value));
-                  if (Number.isFinite(v) && v >= n.min && v <= n.max) change({ [n.key]: v });
-                }}
-              />
+              <NumberInput value={cfg[n.key]} min={n.min} max={n.max} onChange={(v) => change({ [n.key]: v })} />
             </label>
           ))}
           <label className="check">

@@ -6,10 +6,50 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const syncConfigured = Boolean(URL && KEY);
 
+/** A request that hangs on a bad connection must fail with a clear error instead of waiting forever. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+export class RequestTimeout extends Error {
+  constructor() {
+    super("Request timed out");
+    this.name = "RequestTimeout";
+  }
+}
+
+const fetchWithTimeout: typeof fetch = async (input, init) => {
+  const ctrl = new AbortController();
+  const outer = init?.signal;
+  if (outer) outer.addEventListener("abort", () => ctrl.abort(), { once: true });
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(input, { ...init, signal: ctrl.signal });
+  } catch (e) {
+    if (ctrl.signal.aborted && !outer?.aborted) throw new RequestTimeout();
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** Times a few identical requests: a slow first one with fast followers means slow connection setup (DNS/TLS/mobile network). */
+export async function measureConnection(rounds = 4): Promise<number[] | null> {
+  if (!URL || !KEY) return null;
+  const out: number[] = [];
+  for (let i = 0; i < rounds; i++) {
+    const t0 = performance.now();
+    try {
+      await fetchWithTimeout(`${URL}/auth/v1/settings`, { headers: { apikey: KEY }, cache: "no-store" });
+      out.push(Math.round(performance.now() - t0));
+    } catch {
+      out.push(-1); // failed or timed out
+    }
+  }
+  return out;
+}
+
 /** Only the public anon key is ever used here; row-level security protects the data. */
 export function createSupabase(): SupabaseClient | null {
   if (!URL || !KEY) return null;
-  return createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  return createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, global: { fetch: fetchWithTimeout } });
 }
 
 interface Row {

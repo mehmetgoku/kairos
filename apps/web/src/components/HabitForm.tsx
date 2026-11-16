@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type FrequencyRule, validateRule } from "@focusdeck/core";
 import { type Habit, type NewHabit } from "../data/habits";
+import { NumberInput } from "./NumberInput";
 import { todayStr } from "../data/tasks";
 import { weekdayName, monthName } from "../lib/freq";
 
@@ -92,13 +93,13 @@ export function HabitForm({ initial, onSave, onCancel }: { initial?: Habit; onSa
         </div>
       )}
       {kind === "every_n_days" && (
-        <label className="row">{t("habits.form.every")} <input type="number" min={1} max={365} value={n} onChange={(e) => setN(Number(e.target.value))} className="narrow" /> {t("habits.form.days")}</label>
+        <label className="row">{t("habits.form.every")} <NumberInput value={n} onChange={setN} min={1} max={365} className="narrow" /> {t("habits.form.days")}</label>
       )}
       {(kind === "x_per_week" || kind === "x_per_month") && (
-        <label className="row"><input type="number" min={1} max={kind === "x_per_week" ? 7 : 31} value={count} onChange={(e) => setCount(Number(e.target.value))} className="narrow" /> {kind === "x_per_week" ? t("habits.form.timesWeek") : t("habits.form.timesMonth")}</label>
+        <label className="row"><NumberInput value={count} onChange={setCount} min={1} max={kind === "x_per_week" ? 7 : 31} className="narrow" /> {kind === "x_per_week" ? t("habits.form.timesWeek") : t("habits.form.timesMonth")}</label>
       )}
       {kind === "monthly_day" && (
-        <label className="row">{t("habits.form.dayOfMonth")} <input type="number" min={1} max={31} value={day} onChange={(e) => setDay(Number(e.target.value))} className="narrow" /></label>
+        <label className="row">{t("habits.form.dayOfMonth")} <NumberInput value={day} onChange={setDay} min={1} max={31} className="narrow" /></label>
       )}
       {kind === "monthly_nth_weekday" && (
         <div className="row">
@@ -116,7 +117,7 @@ export function HabitForm({ initial, onSave, onCancel }: { initial?: Habit; onSa
           <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
             {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{monthName(i + 1, i18n.language)}</option>)}
           </select>
-          <input type="number" min={1} max={31} value={yday} onChange={(e) => setYday(Number(e.target.value))} className="narrow" />
+          <NumberInput value={yday} onChange={setYday} min={1} max={31} className="narrow" />
         </div>
       )}
 
@@ -124,7 +125,7 @@ export function HabitForm({ initial, onSave, onCancel }: { initial?: Habit; onSa
         <label className="check"><input type="checkbox" checked={numeric} onChange={(e) => setNumeric(e.target.checked)} /> {t("habits.form.numeric")}</label>
         {numeric && (
           <>
-            <input type="number" min={1} step="any" value={target} onChange={(e) => setTarget(Number(e.target.value))} className="narrow" aria-label={t("habits.form.target")} />
+            <NumberInput value={target} onChange={setTarget} min={0.01} max={1000000} integer={false} className="narrow" ariaLabel={t("habits.form.target")} />
             <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder={t("habits.form.unit")} className="narrow2" maxLength={16} />
           </>
         )}
@@ -132,7 +133,7 @@ export function HabitForm({ initial, onSave, onCancel }: { initial?: Habit; onSa
 
       <div className="row">
         <span>{t("habits.form.tolerance")}</span>
-        <input type="number" min={0} max={31} value={quota} onChange={(e) => setQuota(Math.max(0, Number(e.target.value)))} className="narrow" aria-label={t("habits.form.tolerance")} />
+        <NumberInput value={quota} onChange={setQuota} min={0} max={31} className="narrow" ariaLabel={t("habits.form.tolerance")} />
         <select value={period} onChange={(e) => setPeriod(e.target.value as "week" | "month")}>
           <option value="week">{t("habits.form.perWeek")}</option>
           <option value="month">{t("habits.form.perMonth")}</option>

@@ -368,6 +368,18 @@
     "erase": "Erase data on this device",
     "eraseHelp": "Removes all Kairos data stored on this device only. Data already in your account is not deleted and downloads again if you are signed in.",
     "eraseConfirm": "Erase all Kairos data on this device? This cannot be undone.",
-    "unreachable": "Couldn't reach the server. Check your connection and try again."
+    "unreachable": "Couldn't reach the server. Check your connection and try again.",
+    "signingIn": "Signing in…",
+    "creating": "Creating…",
+    "slowHint": "Working… on a slow connection this can take a while.",
+    "timeout": "The server did not answer in 30 seconds. Check your connection and try again.",
+    "test": "Test connection",
+    "testing": "Testing…",
+    "testFirst": "1st request",
+    "testFailed": "failed",
+    "verdictOk": "Connection looks fine.",
+    "verdictSetup": "Only the first request is slow: your network is slow to open a new connection (DNS or mobile network). Later requests are fast, so syncing is fine once connected.",
+    "verdictSlow": "Every request is slow: the connection itself is slow right now.",
+    "verdictFail": "Some requests failed. The server could not be reached reliably from here."
   }
 }

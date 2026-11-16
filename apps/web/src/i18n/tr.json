@@ -368,6 +368,18 @@
     "erase": "Bu cihazdaki verileri sil",
     "eraseHelp": "Kairos'un yalnızca bu cihazda saklanan verilerini siler. Hesabındaki veriler silinmez; giriş yaptıysan yeniden iner.",
     "eraseConfirm": "Bu cihazdaki tüm Kairos verileri silinsin mi? Geri alınamaz.",
-    "unreachable": "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene."
+    "unreachable": "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
+    "signingIn": "Giriş yapılıyor…",
+    "creating": "Oluşturuluyor…",
+    "slowHint": "İşlem sürüyor… yavaş bağlantıda bu biraz zaman alabilir.",
+    "timeout": "Sunucu 30 saniyede yanıt vermedi. Bağlantını kontrol edip tekrar dene.",
+    "test": "Bağlantıyı test et",
+    "testing": "Test ediliyor…",
+    "testFirst": "1. istek",
+    "testFailed": "başarısız",
+    "verdictOk": "Bağlantı sorunsuz görünüyor.",
+    "verdictSetup": "Yalnızca ilk istek yavaş: şebekenin yeni bağlantı açması yavaş (DNS ya da mobil şebeke). Sonraki istekler hızlı, yani bağlandıktan sonra senkron sorunsuz çalışır.",
+    "verdictSlow": "Her istek yavaş: bağlantının kendisi şu an yavaş.",
+    "verdictFail": "Bazı istekler başarısız oldu. Sunucuya buradan güvenilir şekilde ulaşılamıyor."
   }
 }

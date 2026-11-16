@@ -120,3 +120,4 @@ body { padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset
 .sync-badge { margin-top:auto; padding:8px 12px; font-size:.78rem; color:var(--muted); } .sync-badge.error { color:#f43f5e; } .sync-badge.syncing { color:var(--accent); } .sync-badge.idle { color:#22c55e; }
 .sync-form { max-width:340px; } .sep { border:0; border-top:1px solid #334155; margin:16px 0; }
 @media (max-width:700px) { .sync-badge { display:none; } }
+.probe { margin-top:14px; }
