@@ -8,7 +8,15 @@
     "habits": "Habits",
     "notes": "Notes",
     "analytics": "Analytics",
-    "settings": "Settings"
+    "settings": "Settings",
+    "short": {
+      "timer": "Timer",
+      "tasks": "Tasks",
+      "habits": "Habits",
+      "notes": "Notes",
+      "analytics": "Stats",
+      "settings": "Settings"
+    }
   },
   "common": {
     "comingSoon": "Coming soon"

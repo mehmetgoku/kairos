@@ -8,7 +8,15 @@
     "habits": "Alışkanlıklar",
     "notes": "Notlar",
     "analytics": "Analiz",
-    "settings": "Ayarlar"
+    "settings": "Ayarlar",
+    "short": {
+      "timer": "Zaman",
+      "tasks": "Görev",
+      "habits": "Alışkanlık",
+      "notes": "Notlar",
+      "analytics": "Analiz",
+      "settings": "Ayarlar"
+    }
   },
   "common": {
     "comingSoon": "Yakında"

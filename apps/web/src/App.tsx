@@ -2,6 +2,7 @@ import { NavLink, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Placeholder } from "./pages/Placeholder";
 import { SyncBadge } from "./components/SyncSettings";
+import { NavIcon } from "./components/NavIcon";
 import { Settings } from "./pages/Settings";
 import { Analytics } from "./pages/Analytics";
 import { Habits } from "./pages/Habits";
@@ -18,8 +19,10 @@ export function App() {
       <nav className="nav">
         <div className="brand">{t("app.name")}</div>
         {NAV.map((k) => (
-          <NavLink key={k} to={k === "timer" ? "/" : `/${k}`} end={k === "timer"} className="nav-link">
-            {t(`nav.${k}`)}
+          <NavLink key={k} to={k === "timer" ? "/" : `/${k}`} end={k === "timer"} className="nav-link" aria-label={t(`nav.${k}`)}>
+            <NavIcon name={k} />
+            <span className="nav-full">{t(`nav.${k}`)}</span>
+            <span className="nav-short" aria-hidden="true">{t(`nav.short.${k}`)}</span>
           </NavLink>
         ))}
         <SyncBadge />
