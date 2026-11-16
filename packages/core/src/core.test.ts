@@ -29,6 +29,10 @@ describe("hlc", () => {
     const r = receiveHlc(local, remote, 4000);
     expect(compareHlc(formatHlc(r), formatHlc(remote))).toBe(1);
   });
+  it("a wider tolerance can be passed for merging clocks from other devices", () => {
+    const r = receiveHlc({ ms: 0, counter: 0, device: d }, { ms: 5 * 60_000, counter: 0, device: "x" }, 0, 366 * 86_400_000);
+    expect(r.ms).toBe(5 * 60_000);
+  });
   it("rejects remote far in the future", () => {
     expect(() => receiveHlc({ ms: 0, counter: 0, device: d }, { ms: 10_000_000, counter: 0, device: "x" }, 0)).toThrow();
   });

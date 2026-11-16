@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { type Phase, cycleProgress, dayOf, focusByDay, formatClock, remainingSec } from "@focusdeck/core";
 import { db, timer } from "../data";
-import { todayStr, useTasks } from "../data/tasks";
-import { getDayStartHour } from "../lib/prefs";
+import { useTasks } from "../data/tasks";
+import { dayStartFromRow } from "../lib/prefs";
 import { addNote } from "../data/notes";
 
 const PHASES: Phase[] = ["focus", "short", "long"];
@@ -32,6 +32,7 @@ export function Timer() {
   }, [clock, idle, state.phase, t]);
 
   const today = useLiveQuery(async () => {
+    const dayStartHour = dayStartFromRow(await db.settings.get("prefs")); // re-runs when the boundary changes
     const rows = await db.sessions.filter((r) => r.deletedAt == null).toArray();
     const sessions = rows.map((r) => ({
       startedAt: r.startedAt as number,
@@ -40,8 +41,7 @@ export function Timer() {
       type: r.type as Phase,
       status: r.status as "completed" | "cancelled",
     }));
-    const dayStartHour = getDayStartHour();
-    const key = todayStr();
+    const key = dayOf(Date.now(), tzOffsetMin(), dayStartHour);
     const sec = focusByDay(sessions, { tzOffsetMin: tzOffsetMin(), dayStartHour })[key] ?? 0;
     const count = sessions.filter(
       (s) => s.type === "focus" && s.status === "completed" && dayOf(s.startedAt, tzOffsetMin(), dayStartHour) === key,

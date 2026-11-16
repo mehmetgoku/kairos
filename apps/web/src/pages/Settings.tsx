@@ -2,8 +2,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { PomodoroConfig } from "@focusdeck/core";
 import { LANGS, setLang, type Lang } from "../i18n";
+import { SyncSettings } from "../components/SyncSettings";
 import { repo, timer } from "../data";
-import { getDayStartHour, setDayStartHour } from "../lib/prefs";
+import { MAX_DAY_END_MIN, formatHm, getDayEndMinutes, parseHm, setDayEndMinutes } from "../lib/prefs";
 
 type NumKey = "focusMin" | "shortMin" | "longMin" | "longEvery" | "dailyGoalMin";
 const NUMS: { key: NumKey; label: string; min: number; max: number }[] = [
@@ -17,7 +18,8 @@ const NUMS: { key: NumKey; label: string; min: number; max: number }[] = [
 export function Settings() {
   const { t, i18n } = useTranslation();
   const [device, setDevice] = useState("");
-  const [dayStart, setDayStart] = useState(getDayStartHour());
+  const [dayEnd, setDayEnd] = useState(formatHm(getDayEndMinutes()));
+  const dayEndMin = parseHm(dayEnd);
   const { cfg, ready } = useSyncExternalStore(timer.subscribe, timer.getSnapshot);
   useEffect(() => {
     void repo.deviceId().then(setDevice);
@@ -39,11 +41,32 @@ export function Settings() {
         </select>
       </label>
 
-      <label className="field">
-        <span>{t("settings.dayStart")}</span>
-        <input type="number" min={0} max={11} value={dayStart} onChange={(e) => { const v = Math.round(Number(e.target.value)); if (v >= 0 && v <= 11) { setDayStart(v); setDayStartHour(v); } }} />
-        <span className="muted small">{t("settings.dayStartHelp")}</span>
-      </label>
+      <div className="field">
+        <label htmlFor="day-end">{t("settings.dayEnd")}</label>
+        <div className="row">
+          <input
+            id="day-end"
+            type="time"
+            value={dayEnd}
+            max={formatHm(MAX_DAY_END_MIN)}
+            onChange={(e) => {
+              setDayEnd(e.target.value);
+              const m = parseHm(e.target.value);
+              if (m != null) void setDayEndMinutes(m);
+            }}
+          />
+          {["00:00", "02:00", "03:00", "04:00", "05:00"].map((p) => (
+            <button key={p} type="button" className={dayEnd === p ? "chip on" : "chip"} onClick={() => { setDayEnd(p); void setDayEndMinutes(parseHm(p)!); }}>{p}</button>
+          ))}
+        </div>
+        {dayEndMin == null ? (
+          <span className="error small">{t("settings.dayEndInvalid", { max: formatHm(MAX_DAY_END_MIN) })}</span>
+        ) : (
+          <span className="muted small">
+            {dayEndMin === 0 ? t("settings.dayEndMidnight") : t("settings.dayEndExample", { time: formatHm(dayEndMin), early: formatHm(Math.max(0, dayEndMin - 90)) })}
+          </span>
+        )}
+      </div>
 
       {ready && (
         <>
@@ -73,6 +96,8 @@ export function Settings() {
           </label>
         </>
       )}
+
+      <SyncSettings />
 
       <p className="muted">
         {t("settings.device")}: <code>{device}</code>

@@ -26,8 +26,10 @@
     "autoBreaks": "Auto-start breaks",
     "autoFocus": "Auto-start focus",
     "dailyGoal": "Daily focus goal (min)",
-    "dayStart": "Day starts at (hour)",
-    "dayStartHelp": "Sessions before this hour count toward the previous day. Stored on this device."
+    "dayEnd": "My day ends at",
+    "dayEndInvalid": "Pick a time between 00:00 and {{max}}.",
+    "dayEndMidnight": "Days end at midnight. Set a later time if you work past midnight; it keeps late-night sessions and habits on the day you think of them as.",
+    "dayEndExample": "Anything before {{time}} counts toward the previous day (a session at {{early}} belongs to yesterday). Used by Today, habits and analytics, on all your devices."
   },
   "timer": {
     "phase": {
@@ -337,5 +339,35 @@
       "habits_tolerance_used": "Days marked as tolerance days.",
       "habits_best_streak": "Longest current streak among your habits (in each habit's own unit)."
     }
+  },
+  "sync": {
+    "title": "Sync",
+    "unconfigured": "Sync is not set up in this build.",
+    "unconfiguredHelp": "Add your Supabase URL and anon key to apps/web/.env.local (see the README), then restart. Everything keeps working offline in the meantime.",
+    "intro": "Sign in to keep your data in step across your Mac, Android phone and iPhone. The app works offline and syncs when it can.",
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as",
+    "synced": "Synced",
+    "never": "not yet",
+    "syncing": "Syncing…",
+    "error": "Sync problem",
+    "attention": "Needs attention",
+    "pending": "{{count}} waiting to upload",
+    "now": "Sync now",
+    "badEmail": "Enter a valid email address.",
+    "shortPassword": "Use at least 8 characters.",
+    "confirmEmail": "Account created. Check your email and confirm the address, then sign in.",
+    "conflict": "This device has data from a different account. How should it be used with {{email}}?",
+    "conflictMerge": "Add this device's data to this account",
+    "conflictErase": "Erase this device and use this account",
+    "conflictEraseConfirm": "Erase everything on this device and download this account's data instead?",
+    "erase": "Erase data on this device",
+    "eraseHelp": "Removes all FocusDeck data stored on this device only. Data already in your account is not deleted and downloads again if you are signed in.",
+    "eraseConfirm": "Erase all FocusDeck data on this device? This cannot be undone.",
+    "unreachable": "Couldn't reach the server. Check your connection and try again."
   }
 }

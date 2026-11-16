@@ -1,6 +1,7 @@
 import { NavLink, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Placeholder } from "./pages/Placeholder";
+import { SyncBadge } from "./components/SyncSettings";
 import { Settings } from "./pages/Settings";
 import { Analytics } from "./pages/Analytics";
 import { Habits } from "./pages/Habits";
@@ -21,6 +22,7 @@ export function App() {
             {t(`nav.${k}`)}
           </NavLink>
         ))}
+        <SyncBadge />
       </nav>
       <main className="main">
         <Routes>

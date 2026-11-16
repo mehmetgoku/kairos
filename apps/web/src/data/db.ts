@@ -13,6 +13,7 @@ export class FocusDB extends Dexie {
   habit_logs!: EntityTable<Row, "id">;
   settings!: EntityTable<Row, "id">;
   changes!: EntityTable<Change, "id">;
+  fieldClock!: EntityTable<{ key: string; hlc: string }, "key">;
   meta!: EntityTable<{ key: string; value: unknown }, "key">;
 
   constructor(name = "focusdeck") {
@@ -32,6 +33,19 @@ export class FocusDB extends Dexie {
     });
     // v2: habits get an archived index
     this.version(2).stores({ habits: "id, archived, startDate, updatedAt, deletedAt" });
+    // v3 (sync): `changes.synced` becomes a 0/1 number so it can be indexed, and every field
+    // remembers the HLC of the write that produced its current value (last-writer-wins).
+    this.version(3)
+      .stores({ changes: "id, table, recordId, field, hlc, synced", fieldClock: "key" })
+      .upgrade(async (tx) => {
+        const best = new Map<string, string>();
+        await tx.table("changes").toCollection().modify((c: { synced: boolean | number; table: string; recordId: string; field: string; hlc: string }) => {
+          c.synced = c.synced ? 1 : 0;
+          const key = `${c.table}/${c.recordId}/${c.field}`;
+          if (!best.has(key) || c.hlc > best.get(key)!) best.set(key, c.hlc);
+        });
+        await tx.table("fieldClock").bulkPut([...best].map(([key, hlc]) => ({ key, hlc })));
+      });
   }
 }
 

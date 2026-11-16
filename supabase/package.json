@@ -1,0 +1,13 @@
+{
+  "name": "@focusdeck/supabase",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "vitest": "^5.1.0"
+  }
+}

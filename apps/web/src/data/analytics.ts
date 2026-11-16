@@ -1,10 +1,10 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { type Dataset, type HabitLog, type LogStatus } from "@focusdeck/core";
-import { getDayStartHour } from "../lib/prefs";
+import { type Dataset, type HabitLog, type LogStatus, dayOf } from "@focusdeck/core";
+import { dayStartFromRow } from "../lib/prefs";
 import { db } from "./db";
-import { toDef, type Habit } from "./habits";
+import { latestPerDay, toDef, type Habit } from "./habits";
 import { timer } from "./pomodoro";
-import { toTask, todayStr, tzOffsetMin } from "./tasks";
+import { toTask, tzOffsetMin } from "./tasks";
 
 export interface AnalyticsData {
   ds: Dataset;
@@ -20,7 +20,7 @@ export function useAnalyticsData(): AnalyticsData | undefined {
       db.sessions.toArray(), db.tasks.toArray(), db.habits.toArray(), db.habit_logs.toArray(), db.projects.toArray(),
     ]);
     const logsBy = new Map<string, HabitLog[]>();
-    for (const r of live(logs)) {
+    for (const r of latestPerDay(live(logs))) {
       const l: HabitLog = {
         date: r.date as string, status: r.status as LogStatus, value: (r.value as number | null) ?? null,
         excuseTag: (r.excuseTag as string | null) ?? null, excuseReason: (r.excuseReason as string | null) ?? null,
@@ -28,6 +28,7 @@ export function useAnalyticsData(): AnalyticsData | undefined {
       const k = r.habitId as string;
       (logsBy.get(k) ?? logsBy.set(k, []).get(k)!).push(l);
     }
+    const dayStartHour = dayStartFromRow(await db.settings.get("prefs")); // also subscribes this query to the setting
     const goalMin = timer.getSnapshot().cfg.dailyGoalMin;
     const hs = live(habits).filter((h) => !h.archived).map((r) => ({
       id: r.id, name: (r.name as string) ?? "",
@@ -47,7 +48,7 @@ export function useAnalyticsData(): AnalyticsData | undefined {
       })),
       tasks: live(tasks).map(toTask),
       habits: hs,
-      opts: { tzOffsetMin: tzOffsetMin(), dayStartHour: getDayStartHour(), dailyGoalSec: goalMin * 60, today: todayStr() },
+      opts: { tzOffsetMin: tzOffsetMin(), dayStartHour, dailyGoalSec: goalMin * 60, today: dayOf(Date.now(), tzOffsetMin(), dayStartHour) },
     };
     return {
       ds,

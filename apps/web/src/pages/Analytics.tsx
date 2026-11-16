@@ -15,19 +15,27 @@ const FOCUS_IDS = ["focus.total", "focus.sessions", "focus.avg_session", "focus.
 const HABIT_IDS = ["habits.completion_rate", "habits.checkins", "habits.missed", "habits.tolerance_used", "habits.best_streak"];
 const metricKey = (id: string) => id.replace(/\./g, "_");
 
-function fmtDur(sec: number | null): string {
-  if (sec == null) return "–";
-  const m = Math.round(sec / 60);
-  if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+/** Locale-aware formatters: "1h 05m" / "1s 05dk", "87%" / "%87". */
+const DUR_UNITS: Record<string, { h: string; m: string }> = { tr: { h: "s", m: "dk" } };
+function makeFormatters(lang: string) {
+  const u = DUR_UNITS[lang.slice(0, 2)] ?? { h: "h", m: "m" };
+  const tr = lang.startsWith("tr");
+  const fmtDur = (sec: number | null): string => {
+    if (sec == null) return "–";
+    const m = Math.round(sec / 60);
+    if (m < 60) return `${m}${u.m}`;
+    return `${Math.floor(m / 60)}${u.h} ${String(m % 60).padStart(2, "0")}${u.m}`;
+  };
+  const fmtPct = (v: number | null) => (v == null ? "–" : tr ? `%${Math.round(v * 100)}` : `${Math.round(v * 100)}%`);
+  const fmtNum = (v: number | null) => (v == null ? "–" : String(Math.round(v * 10) / 10));
+  const fmtUnit = (unit: MetricUnit, v: number | null) => (unit === "seconds" ? fmtDur(v) : unit === "ratio" ? fmtPct(v) : fmtNum(v));
+  return { fmtDur, fmtPct, fmtNum, fmtUnit };
 }
-const fmtPct = (v: number | null) => (v == null ? "–" : `${Math.round(v * 100)}%`);
-const fmtNum = (v: number | null) => (v == null ? "–" : String(Math.round(v * 10) / 10));
-const fmtUnit = (u: MetricUnit, v: number | null) => (u === "seconds" ? fmtDur(v) : u === "ratio" ? fmtPct(v) : fmtNum(v));
 
 export function Analytics() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const { fmtDur, fmtPct, fmtUnit } = makeFormatters(lang);
   const data = useAnalyticsData();
   const [preset, setPreset] = useState<RangePreset>("30d");
   const [compare, setCompare] = useState(true);
@@ -60,7 +68,7 @@ export function Analytics() {
     const up = d ? d.abs > 0 : false;
     const flat = !d || tiny;
     const good = up === m.higherIsBetter;
-    const text = d ? (d.pct != null ? `${up ? "▲" : "▼"} ${Math.abs(Math.round(d.pct * 100))}%` : m.unit === "ratio" ? `${up ? "▲" : "▼"} ${Math.abs(Math.round(d.abs * 100))} pt` : `${up ? "▲" : "▼"} ${fmtUnit(m.unit, Math.abs(d.abs))}`) : "";
+    const text = d ? (d.pct != null ? `${up ? "▲" : "▼"} ${fmtPct(Math.abs(d.pct))}` : m.unit === "ratio" ? `${up ? "▲" : "▼"} ${Math.abs(Math.round(d.abs * 100))} pt` : `${up ? "▲" : "▼"} ${fmtUnit(m.unit, Math.abs(d.abs))}`) : "";
     return (
       <div className="metric" title={t(`analytics.help.${metricKey(id)}`)}>
         <div className="metric-v">{fmtUnit(m.unit, m.value)}</div>
@@ -229,7 +237,7 @@ export function Analytics() {
                     <td>{t(`analytics.metrics.${metricKey(m.id)}`)}</td><td><strong>{fmtUnit(m.unit, m.value)}</strong></td>
                     <td className="muted">{fmtUnit(m.unit, m.previous)}</td>
                     <td className={m.delta && m.delta.abs !== 0 ? ((m.delta.abs > 0) === m.higherIsBetter ? "delta good" : "delta bad") : "delta flat"}>
-                      {m.delta ? (m.delta.abs === 0 ? "＝" : `${m.delta.abs > 0 ? "▲" : "▼"} ${m.delta.pct != null ? `${Math.abs(Math.round(m.delta.pct * 100))}%` : fmtUnit(m.unit, Math.abs(m.delta.abs))}`) : "–"}
+                      {m.delta ? (m.delta.abs === 0 ? "＝" : `${m.delta.abs > 0 ? "▲" : "▼"} ${m.delta.pct != null ? fmtPct(Math.abs(m.delta.pct)) : fmtUnit(m.unit, Math.abs(m.delta.abs))}`) : "–"}
                     </td>
                   </tr>
                 ))}

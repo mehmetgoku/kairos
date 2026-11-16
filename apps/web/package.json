@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@focusdeck/core": "workspace:*",
+    "@supabase/supabase-js": "^2.119.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "i18next": "^25.0.0",

@@ -57,11 +57,22 @@ export function useHabits(): Habit[] | undefined {
   );
 }
 
+/** Safety net: if two rows exist for the same habit and day, the most recently updated wins. */
+export function latestPerDay<T extends { habitId?: unknown; date?: unknown; updatedAt: number }>(rows: T[]): T[] {
+  const best = new Map<string, T>();
+  for (const r of rows) {
+    const k = `${r.habitId}|${r.date}`;
+    const cur = best.get(k);
+    if (!cur || r.updatedAt > cur.updatedAt) best.set(k, r);
+  }
+  return [...best.values()];
+}
+
 export type LogRow = HabitLog & { id: string; habitId: string };
 
 export function useHabitLogs(): Map<string, LogRow[]> | undefined {
   return useLiveQuery(async () => {
-    const rows = await db.habit_logs.filter((r) => r.deletedAt == null).toArray();
+    const rows = latestPerDay(await db.habit_logs.filter((r) => r.deletedAt == null).toArray());
     const m = new Map<string, LogRow[]>();
     for (const r of rows) {
       const l: LogRow = {
@@ -78,6 +89,8 @@ export function useHabitLogs(): Map<string, LogRow[]> | undefined {
     return m;
   }, []);
 }
+
+export const habitLogId = (habitId: string, date: string) => `hl_${habitId}_${date}`;
 
 export type NewHabit = Omit<Habit, "id" | "createdAt" | "archived">;
 
@@ -116,7 +129,8 @@ async function setLogNow(
   const existing = (await db.habit_logs.where("[habitId+date]").equals([habitId, date]).toArray())[0];
   const data = { value: null, excuseTag: null, excuseReason: null, ...patch, deletedAt: null };
   if (existing) await repo.update("habit_logs", existing.id, data);
-  else await repo.create("habit_logs", { habitId, date, ...data });
+  // Deterministic id: two devices logging the same habit+day offline merge into one record.
+  else await repo.create("habit_logs", { id: habitLogId(habitId, date), habitId, date, ...data });
 }
 
 async function clearLogNow(habitId: string, date: string) {

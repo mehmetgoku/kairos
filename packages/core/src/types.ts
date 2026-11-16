@@ -15,7 +15,20 @@ export interface Change {
   value: unknown; // JSON-serializable
   hlc: string; // formatted HLC
   deviceId: string;
-  synced: boolean;
+  /** 0 = not yet pushed, 1 = known to the server. Numeric so it can be indexed. */
+  synced: 0 | 1;
+}
+
+/** A change as stored on the server; `seq` orders the server's log. */
+export interface RemoteChange extends Omit<Change, "synced"> {
+  seq: number;
+}
+
+export interface SyncTransport {
+  /** Idempotent: pushing a change id the server already has must not fail or duplicate it. */
+  push(changes: Change[]): Promise<void>;
+  /** Changes with seq > after, ascending, at most `limit`. */
+  pull(after: number, limit: number): Promise<RemoteChange[]>;
 }
 
 export const SYNCED_TABLES = [
@@ -41,4 +54,22 @@ export function mergeChanges(changes: Pick<Change, "field" | "value" | "hlc">[])
     if (!cur || c.hlc > cur.hlc) best.set(c.field, { hlc: c.hlc, value: c.value });
   }
   return Object.fromEntries([...best].map(([k, v]) => [k, v.value]));
+}
+
+const SAFE_FIELD = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const FORBIDDEN_FIELDS = new Set(["__proto__", "constructor", "prototype"]);
+export const MAX_VALUE_BYTES = 1_000_000;
+
+/** Rejects anything a (buggy or hostile) server could send that we must not write into local rows. */
+export function isAcceptableRemote(c: Pick<RemoteChange, "table" | "recordId" | "field" | "value" | "hlc" | "id">): boolean {
+  if (!(SYNCED_TABLES as readonly string[]).includes(c.table)) return false;
+  if (typeof c.recordId !== "string" || c.recordId.length === 0 || c.recordId.length > 128) return false;
+  if (typeof c.field !== "string" || !SAFE_FIELD.test(c.field) || FORBIDDEN_FIELDS.has(c.field)) return false;
+  if (typeof c.id !== "string" || typeof c.hlc !== "string" || !/^\d{13}-\d{5}-.+$/.test(c.hlc)) return false;
+  if (c.field === "id" && c.value !== c.recordId) return false;
+  try {
+    return JSON.stringify(c.value ?? null).length <= MAX_VALUE_BYTES;
+  } catch {
+    return false;
+  }
 }

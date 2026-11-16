@@ -9,7 +9,14 @@ export interface Hlc {
   device: string;
 }
 
+/** Default tolerance for clocks that look ahead of ours (strict; used by tests and local sanity checks). */
 export const MAX_DRIFT_MS = 60_000;
+/**
+ * Tolerance when merging a clock received from another device. Phones are routinely minutes off,
+ * and refusing to advance past such a value would make our next edits lose to older ones.
+ * Only absurd values (a year ahead) are treated as corrupt.
+ */
+export const MAX_RECEIVE_DRIFT_MS = 366 * 86_400_000;
 
 export function formatHlc(h: Hlc): string {
   return `${String(h.ms).padStart(13, "0")}-${String(h.counter).padStart(5, "0")}-${h.device}`;
@@ -33,8 +40,8 @@ export function tickHlc(prev: Hlc, now: number): Hlc {
 }
 
 /** Received remote timestamp: merge into local clock. */
-export function receiveHlc(local: Hlc, remote: Hlc, now: number): Hlc {
-  if (remote.ms - now > MAX_DRIFT_MS) {
+export function receiveHlc(local: Hlc, remote: Hlc, now: number, maxDrift = MAX_DRIFT_MS): Hlc {
+  if (remote.ms - now > maxDrift) {
     throw new Error("Remote clock too far ahead");
   }
   const ms = Math.max(local.ms, remote.ms, now);

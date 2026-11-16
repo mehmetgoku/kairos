@@ -1,0 +1,100 @@
+import { useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { eraseLocalData, sync } from "../data/sync/controller";
+
+export function SyncSettings() {
+  const { t, i18n } = useTranslation();
+  const s = useSyncExternalStore(sync.subscribe, sync.getSnapshot);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+
+  async function submit(mode: "in" | "up") {
+    setMsg(null);
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setMsg({ kind: "error", text: t("sync.badEmail") });
+    if (password.length < 8) return setMsg({ kind: "error", text: t("sync.shortPassword") });
+    setBusy(true);
+    try {
+      if (mode === "in") await sync.signIn(email, password);
+      else if (!(await sync.signUp(email, password))) setMsg({ kind: "info", text: t("sync.confirmEmail") });
+      setPassword("");
+    } catch (e) {
+      const text = e instanceof Error ? e.message : String(e);
+      setMsg({ kind: "error", text: /fetch|network|load failed/i.test(text) ? t("sync.unreachable") : text });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const when = s.lastSyncedAt ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeStyle: "short" }).format(s.lastSyncedAt) : t("sync.never");
+
+  return (
+    <div className="panel">
+      <h3>{t("sync.title")}</h3>
+
+      {s.state === "unconfigured" && (
+        <>
+          <p>{t("sync.unconfigured")}</p>
+          <p className="muted small">{t("sync.unconfiguredHelp")}</p>
+        </>
+      )}
+
+      {s.state === "signed-out" && (
+        <form className="sync-form" onSubmit={(e) => { e.preventDefault(); void submit("in"); }}>
+          <p className="muted small">{t("sync.intro")}</p>
+          <label className="field"><span>{t("sync.email")}</span>
+            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="field"><span>{t("sync.password")}</span>
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <div className="row">
+            <button className="btn primary sm" type="submit" disabled={busy}>{t("sync.signIn")}</button>
+            <button className="btn sm" type="button" disabled={busy} onClick={() => void submit("up")}>{t("sync.signUp")}</button>
+          </div>
+        </form>
+      )}
+
+      {s.state === "account-conflict" && (
+        <div>
+          <p>{t("sync.conflict", { email: s.email ?? "" })}</p>
+          <div className="row">
+            <button className="btn sm primary" onClick={() => void sync.resolveConflict("merge")}>{t("sync.conflictMerge")}</button>
+            <button className="btn sm danger" onClick={() => { if (confirm(t("sync.conflictEraseConfirm"))) void sync.resolveConflict("erase"); }}>{t("sync.conflictErase")}</button>
+            <button className="btn sm" onClick={() => void sync.signOut()}>{t("sync.signOut")}</button>
+          </div>
+        </div>
+      )}
+
+      {(s.state === "idle" || s.state === "syncing" || s.state === "error") && (
+        <div>
+          <p>{t("sync.signedInAs")} <strong>{s.email}</strong></p>
+          <p className={s.state === "error" ? "error" : "muted"}>
+            {s.state === "syncing" ? t("sync.syncing") : s.state === "error" ? `${t("sync.error")}: ${/fetch|network|load failed/i.test(s.error ?? "") ? t("sync.unreachable") : s.error}` : `${t("sync.synced")} · ${when}`}
+            {s.pending > 0 && ` · ${t("sync.pending", { count: s.pending })}`}
+          </p>
+          <div className="row">
+            <button className="btn sm primary" onClick={() => void sync.syncNow()} disabled={s.state === "syncing"}>{t("sync.now")}</button>
+            <button className="btn sm" onClick={() => void sync.signOut()}>{t("sync.signOut")}</button>
+          </div>
+        </div>
+      )}
+
+      {msg && <p className={msg.kind === "error" ? "error small" : "muted small"}>{msg.text}</p>}
+
+      <hr className="sep" />
+      <p className="muted small">{t("sync.eraseHelp")}</p>
+      <button className="btn sm danger" onClick={() => { if (confirm(t("sync.eraseConfirm"))) void eraseLocalData(); }}>{t("sync.erase")}</button>
+    </div>
+  );
+}
+
+/** Small status line for the sidebar. */
+export function SyncBadge() {
+  const { t } = useTranslation();
+  const s = useSyncExternalStore(sync.subscribe, sync.getSnapshot);
+  if (s.state === "unconfigured" || s.state === "signed-out") return null;
+  const label = s.state === "syncing" ? t("sync.syncing") : s.state === "error" ? t("sync.error") : s.state === "account-conflict" ? t("sync.attention") : s.pending > 0 ? t("sync.pending", { count: s.pending }) : t("sync.synced");
+  return <div className={`sync-badge ${s.state}`} title={s.error ?? ""}>● {label}</div>;
+}
