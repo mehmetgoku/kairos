@@ -50,6 +50,45 @@
     "sessions": "seans",
     "goal": "hedef",
     "notifyFocusDone": "Odak seansı bitti. Mola zamanı.",
-    "notifyBreakDone": "Mola bitti. Odaklanmaya hazır mısın?"
+    "notifyBreakDone": "Mola bitti. Odaklanmaya hazır mısın?",
+    "task": "Görev",
+    "freeLabel": "Görevsiz (serbest etiket)"
+  },
+  "tasks": {
+    "newPlaceholder": "Görev ekle…",
+    "add": "Ekle",
+    "priorityLabel": "Öncelik",
+    "priority": {
+      "1": "Düşük",
+      "2": "Orta",
+      "3": "Yüksek"
+    },
+    "due": "Bitiş tarihi",
+    "estimate": "Tahmini pomodoro",
+    "repeat": "Tekrar",
+    "repeatOpt": {
+      "none": "Tekrarsız",
+      "daily": "Her gün",
+      "weekdays": "Hafta içi",
+      "weekly": "Haftalık",
+      "monthly": "Aylık"
+    },
+    "project": "Proje",
+    "noProject": "Projesiz",
+    "allProjects": "Tümü",
+    "newProject": "+ Yeni proje",
+    "view": {
+      "today": "Bugün",
+      "upcoming": "Yaklaşan",
+      "inbox": "Gelen kutusu",
+      "done": "Biten"
+    },
+    "todayLabel": "Bugün",
+    "empty": "Burada bir şey yok.",
+    "complete": "Tamamla",
+    "focus": "Buna odaklan",
+    "addSubtask": "Alt görev ekle",
+    "delete": "Sil",
+    "subtaskPlaceholder": "Alt görev…"
   }
 }

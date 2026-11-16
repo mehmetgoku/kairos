@@ -11,6 +11,7 @@ import {
   resume,
   setLabel,
   setPhase,
+  setTask,
   start,
   type Phase,
 } from "@focusdeck/core";
@@ -32,6 +33,7 @@ export async function saveConfig(cfg: PomodoroConfig): Promise<void> {
 }
 
 export async function recordSession(rec: SessionRecord): Promise<void> {
+  const task = rec.taskId ? await db.tasks.get(rec.taskId) : undefined;
   await repo.create("sessions", {
     type: rec.type,
     plannedSec: rec.plannedSec,
@@ -40,8 +42,8 @@ export async function recordSession(rec: SessionRecord): Promise<void> {
     endedAt: rec.endedAt,
     status: rec.status,
     label: rec.label,
-    taskId: null,
-    projectId: null,
+    taskId: rec.taskId,
+    projectId: (task?.projectId as string | null | undefined) ?? null,
   });
 }
 
@@ -75,7 +77,7 @@ export class TimerController {
     this.initPromise ??= (async () => {
       const cfg = await loadConfig();
       const saved = (await db.meta.get("timer"))?.value as TimerState | undefined;
-      this.set({ cfg, state: saved ?? initialState(cfg), ready: true });
+      this.set({ cfg, state: saved ? { ...initialState(cfg), ...saved, taskId: saved.taskId ?? null } : initialState(cfg), ready: true });
       await this.tick(); // finishes a session that ran out while the app was closed
       this.interval = setInterval(() => void this.tick(), 250);
     })();
@@ -106,6 +108,7 @@ export class TimerController {
   resume = () => this.update(resume(this.snap.state, Date.now()));
   setPhase = (p: Phase) => this.update(setPhase(this.snap.state, this.snap.cfg, p));
   setLabel = (l: string | null) => this.update(setLabel(this.snap.state, l));
+  setTask = (id: string | null, title: string | null) => this.update(setTask(this.snap.state, id, title));
 
   /** Ends the current session (natural end, or user stop/skip). */
   async end(natural = false) {

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { type Phase, cycleProgress, dayOf, focusByDay, formatClock, remainingSec } from "@focusdeck/core";
 import { db, timer } from "../data";
+import { useTasks } from "../data/tasks";
 
 const PHASES: Phase[] = ["focus", "short", "long"];
 const tzOffsetMin = () => -new Date().getTimezoneOffset();
@@ -16,6 +17,7 @@ export function Timer() {
   const running = state.status === "running";
   const idle = state.status === "idle";
 
+  const tasks = useTasks()?.filter((x) => x.status === "todo") ?? [];
   const [label, setLabel] = useState("");
   useEffect(() => setLabel(state.label ?? ""), [state.label]);
 
@@ -74,15 +76,31 @@ export function Timer() {
         </div>
       </div>
 
-      <input
+      <select
         className="label-input"
-        placeholder={t("timer.labelPlaceholder")}
-        value={label}
-        maxLength={120}
-        onChange={(e) => setLabel(e.target.value)}
-        onBlur={() => void timer.setLabel(label.trim() || null)}
-        disabled={state.phase !== "focus"}
-      />
+        aria-label={t("timer.task")}
+        value={state.taskId ?? ""}
+        disabled={state.phase !== "focus" || !idle}
+        onChange={(e) => {
+          const task = tasks.find((x) => x.id === e.target.value);
+          void timer.setTask(task?.id ?? null, task?.title ?? null);
+        }}
+      >
+        <option value="">{t("timer.freeLabel")}</option>
+        {state.taskId && !tasks.some((x) => x.id === state.taskId) && <option value={state.taskId}>{state.label}</option>}
+        {tasks.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+      </select>
+      {!state.taskId && (
+        <input
+          className="label-input"
+          placeholder={t("timer.labelPlaceholder")}
+          value={label}
+          maxLength={120}
+          onChange={(e) => setLabel(e.target.value)}
+          onBlur={() => void timer.setLabel(label.trim() || null)}
+          disabled={state.phase !== "focus"}
+        />
+      )}
 
       <div className="controls">
         {idle && (

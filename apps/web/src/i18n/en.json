@@ -50,6 +50,45 @@
     "sessions": "sessions",
     "goal": "goal",
     "notifyFocusDone": "Focus session complete. Time for a break.",
-    "notifyBreakDone": "Break is over. Ready to focus?"
+    "notifyBreakDone": "Break is over. Ready to focus?",
+    "task": "Task",
+    "freeLabel": "No task (free label)"
+  },
+  "tasks": {
+    "newPlaceholder": "Add a task…",
+    "add": "Add",
+    "priorityLabel": "Priority",
+    "priority": {
+      "1": "Low",
+      "2": "Medium",
+      "3": "High"
+    },
+    "due": "Due date",
+    "estimate": "Estimated pomodoros",
+    "repeat": "Repeat",
+    "repeatOpt": {
+      "none": "No repeat",
+      "daily": "Daily",
+      "weekdays": "Weekdays",
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
+    "project": "Project",
+    "noProject": "No project",
+    "allProjects": "All",
+    "newProject": "+ New project",
+    "view": {
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "inbox": "Inbox",
+      "done": "Done"
+    },
+    "todayLabel": "Today",
+    "empty": "Nothing here.",
+    "complete": "Complete",
+    "focus": "Focus on this",
+    "addSubtask": "Add subtask",
+    "delete": "Delete",
+    "subtaskPlaceholder": "Subtask…"
   }
 }

@@ -38,6 +38,7 @@ export interface TimerState {
   accumulatedMs: number; // time elapsed in earlier stretches (before pauses)
   cycle: number; // focus sessions completed in the current cycle
   label: string | null; // what the user is working on
+  taskId: string | null; // linked task, if any
 }
 
 export interface SessionRecord {
@@ -48,6 +49,7 @@ export interface SessionRecord {
   endedAt: number;
   status: "completed" | "cancelled";
   label: string | null;
+  taskId: string | null;
 }
 
 export function phaseSec(cfg: PomodoroConfig, phase: Phase): number {
@@ -55,7 +57,7 @@ export function phaseSec(cfg: PomodoroConfig, phase: Phase): number {
 }
 
 export function initialState(cfg: PomodoroConfig = DEFAULT_CONFIG, phase: Phase = "focus", cycle = 0): TimerState {
-  return { phase, status: "idle", plannedSec: phaseSec(cfg, phase), startedAt: null, segmentStart: null, accumulatedMs: 0, cycle, label: null };
+  return { phase, status: "idle", plannedSec: phaseSec(cfg, phase), startedAt: null, segmentStart: null, accumulatedMs: 0, cycle, label: null, taskId: null };
 }
 
 export function elapsedMs(s: TimerState, now: number): number {
@@ -89,12 +91,17 @@ export function resume(s: TimerState, now: number): TimerState {
 /** Switch phase manually; only while idle. */
 export function setPhase(s: TimerState, cfg: PomodoroConfig, phase: Phase): TimerState {
   if (s.status !== "idle") return s;
-  return { ...initialState(cfg, phase, s.cycle), label: s.label };
+  return { ...initialState(cfg, phase, s.cycle), label: s.label, taskId: s.taskId };
 }
 
 /** Change the label without touching the timer. */
 export function setLabel(s: TimerState, label: string | null): TimerState {
   return { ...s, label };
+}
+
+/** Link a task (its title becomes the label). */
+export function setTask(s: TimerState, taskId: string | null, label: string | null): TimerState {
+  return { ...s, taskId, label };
 }
 
 export function nextPhaseAfterFocus(cycleAfter: number, cfg: PomodoroConfig): Phase {
@@ -131,7 +138,7 @@ export function finish(s: TimerState, now: number, cfg: PomodoroConfig): FinishR
   if (s.phase !== "focus" && !completed) record = false; // skipped breaks are not data
 
   const session: SessionRecord | null = record
-    ? { type: s.phase, plannedSec: s.plannedSec, actualSec, startedAt: s.startedAt, endedAt, status: completed ? "completed" : "cancelled", label: s.label }
+    ? { type: s.phase, plannedSec: s.plannedSec, actualSec, startedAt: s.startedAt, endedAt, status: completed ? "completed" : "cancelled", label: s.label, taskId: s.taskId }
     : null;
 
   let next: TimerState;
@@ -140,14 +147,14 @@ export function finish(s: TimerState, now: number, cfg: PomodoroConfig): FinishR
     if (completed) {
       const cycle = s.cycle + 1;
       const phase = nextPhaseAfterFocus(cycle, cfg);
-      next = { ...initialState(cfg, phase, cycle), label: s.label };
+      next = { ...initialState(cfg, phase, cycle), label: s.label, taskId: s.taskId };
       autoStart = cfg.autoStartBreaks;
     } else {
-      next = { ...initialState(cfg, "focus", s.cycle), label: s.label };
+      next = { ...initialState(cfg, "focus", s.cycle), label: s.label, taskId: s.taskId };
       autoStart = false;
     }
   } else {
-    next = { ...initialState(cfg, "focus", s.phase === "long" ? 0 : s.cycle), label: s.label };
+    next = { ...initialState(cfg, "focus", s.phase === "long" ? 0 : s.cycle), label: s.label, taskId: s.taskId };
     autoStart = completed && cfg.autoStartFocus;
   }
   return { session, next, autoStart, completed };
