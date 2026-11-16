@@ -8,3 +8,5 @@ export * from "./focus";
 export * from "./pomodoro";
 export * from "./tasks";
 export * from "./notes";
+export * from "./analytics";
+export * from "./metrics";

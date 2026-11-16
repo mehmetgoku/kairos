@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { PomodoroConfig } from "@focusdeck/core";
 import { LANGS, setLang, type Lang } from "../i18n";
 import { repo, timer } from "../data";
+import { getDayStartHour, setDayStartHour } from "../lib/prefs";
 
 type NumKey = "focusMin" | "shortMin" | "longMin" | "longEvery" | "dailyGoalMin";
 const NUMS: { key: NumKey; label: string; min: number; max: number }[] = [
@@ -16,6 +17,7 @@ const NUMS: { key: NumKey; label: string; min: number; max: number }[] = [
 export function Settings() {
   const { t, i18n } = useTranslation();
   const [device, setDevice] = useState("");
+  const [dayStart, setDayStart] = useState(getDayStartHour());
   const { cfg, ready } = useSyncExternalStore(timer.subscribe, timer.getSnapshot);
   useEffect(() => {
     void repo.deviceId().then(setDevice);
@@ -35,6 +37,12 @@ export function Settings() {
             </option>
           ))}
         </select>
+      </label>
+
+      <label className="field">
+        <span>{t("settings.dayStart")}</span>
+        <input type="number" min={0} max={11} value={dayStart} onChange={(e) => { const v = Math.round(Number(e.target.value)); if (v >= 0 && v <= 11) { setDayStart(v); setDayStartHour(v); } }} />
+        <span className="muted small">{t("settings.dayStartHelp")}</span>
       </label>
 
       {ready && (

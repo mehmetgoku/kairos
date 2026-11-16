@@ -2,6 +2,7 @@ import { NavLink, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Placeholder } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
+import { Analytics } from "./pages/Analytics";
 import { Habits } from "./pages/Habits";
 import { Notes } from "./pages/Notes";
 import { Tasks } from "./pages/Tasks";
@@ -27,7 +28,7 @@ export function App() {
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/habits" element={<Habits />} />
           <Route path="/notes" element={<Notes />} />
-          <Route path="/analytics" element={<Placeholder name="analytics" />} />
+          <Route path="/analytics" element={<Analytics />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
       </main>

@@ -127,14 +127,18 @@ export function pomodorosByTask(sessions: { taskId?: string | null; type: string
   return out;
 }
 
-/** Estimate accuracy: actual / estimated across finished tasks. null when no data. */
+/**
+ * Estimate accuracy: actual / estimated pomodoros across finished tasks.
+ * Tasks with no tracked pomodoro at all are skipped (the timer was probably not used for them).
+ * null when there is no data.
+ */
 export function estimateAccuracy(tasks: Task[], done: Record<string, number>): number | null {
   let est = 0;
   let act = 0;
   for (const t of tasks) {
-    if (t.status !== "done" || !t.estPomodoros) continue;
+    if (t.status !== "done" || !t.estPomodoros || !(done[t.id]! > 0)) continue;
     est += t.estPomodoros;
-    act += done[t.id] ?? 0;
+    act += done[t.id]!;
   }
   return est === 0 ? null : act / est;
 }

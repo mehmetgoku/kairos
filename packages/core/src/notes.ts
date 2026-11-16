@@ -147,6 +147,7 @@ function inline(raw: string): string {
 export function markdownToHtml(md: string): string {
   const lines = md.replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
+  let taskIdx = 0;
   let i = 0;
   let para: string[] = [];
   const flush = () => {
@@ -198,7 +199,7 @@ export function markdownToHtml(md: string): string {
         const task = !ordered ? /^\[([ xX])\]\s+(.*)$/.exec(m[1]!) : null;
         items.push(
           task
-            ? `<li class="md-task"><input type="checkbox" disabled${task[1] !== " " ? " checked" : ""}> ${inline(task[2]!)}</li>`
+            ? `<li class="md-task"><input type="checkbox" data-task="${taskIdx++}"${task[1] !== " " ? " checked" : ""}> ${inline(task[2]!)}</li>`
             : `<li>${inline(m[1]!)}</li>`,
         );
         i++;
@@ -216,4 +217,29 @@ export function markdownToHtml(md: string): string {
   }
   flush();
   return out.join("\n");
+}
+
+/**
+ * Flips the n-th "- [ ]" / "- [x]" item (counted in document order, skipping code fences)
+ * so a click on a rendered checkbox can be written back to the Markdown source.
+ */
+export function toggleTaskItem(body: string, index: number): string {
+  const lines = body.replace(/\r\n?/g, "\n").split("\n");
+  let inFence = false;
+  let n = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (/^```/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence || /^>\s?/.test(line)) continue;
+    const m = /^(\s*[-*+]\s+\[)([ xX])(\]\s+.*)$/.exec(line);
+    if (!m) continue;
+    if (n++ === index) {
+      lines[i] = `${m[1]}${m[2] === " " ? "x" : " "}${m[3]}`;
+      break;
+    }
+  }
+  return lines.join("\n");
 }

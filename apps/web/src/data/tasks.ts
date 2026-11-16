@@ -1,5 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { type Priority, type Task, completeTask, dayOf } from "@focusdeck/core";
+import { getDayStartHour } from "../lib/prefs";
 import { db } from "./db";
 import { repo } from "./index-repo";
 
@@ -10,9 +11,9 @@ export interface Project {
 }
 
 export const tzOffsetMin = () => -new Date().getTimezoneOffset();
-export const todayStr = () => dayOf(Date.now(), tzOffsetMin());
+export const todayStr = () => dayOf(Date.now(), tzOffsetMin(), getDayStartHour());
 
-function toTask(r: Record<string, unknown>): Task {
+export function toTask(r: Record<string, unknown>): Task {
   return {
     id: r.id as string,
     title: (r.title as string) ?? "",

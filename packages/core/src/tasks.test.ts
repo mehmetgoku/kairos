@@ -70,6 +70,9 @@ describe("pomodoro links", () => {
     const t = [mk({ id: "a", status: "done", estPomodoros: 2 }), mk({ id: "b", status: "done", estPomodoros: 2 }), mk({ id: "c", estPomodoros: 5 })];
     expect(estimateAccuracy(t, { a: 3, b: 3 })).toBe(1.5);
     expect(estimateAccuracy([mk()], {})).toBeNull();
+    // finished task with an estimate but no tracked pomodoros is ignored, not counted as 0%
+    expect(estimateAccuracy([mk({ id: "z", status: "done", estPomodoros: 3 })], {})).toBeNull();
+    expect(estimateAccuracy([mk({ id: "z", status: "done", estPomodoros: 3 }), mk({ id: "y", status: "done", estPomodoros: 2 })], { y: 2 })).toBe(1);
   });
   it("timer carries the task into the session record", () => {
     const s = start(setTask(initialState(DEFAULT_CONFIG), "task-9", "Write docs"), 0);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Note, compareNotes, deriveTitle, extractHashtags, foldersOf, markdownToHtml, normalizeText, searchNotes, snippet, tagCounts } from "./index";
+import { type Note, toggleTaskItem, compareNotes, deriveTitle, extractHashtags, foldersOf, markdownToHtml, normalizeText, searchNotes, snippet, tagCounts } from "./index";
 
 const mk = (o: Partial<Note>): Note => ({
   id: "n", title: "", body: "", folder: null, tags: [], pinned: false, taskId: null, sessionId: null, createdAt: 1, updatedAt: 1, ...o,
@@ -74,8 +74,8 @@ describe("markdown", () => {
   });
   it("renders task lists and tag chips", () => {
     const h = markdownToHtml("- [x] done\n- [ ] todo\n\nabout #thesis");
-    expect(h).toContain('<input type="checkbox" disabled checked>');
-    expect(h).toContain('<input type="checkbox" disabled>');
+    expect(h).toContain('<input type="checkbox" data-task="0" checked>');
+    expect(h).toContain('<input type="checkbox" data-task="1">');
     expect(h).toContain('<span class="md-tag">#thesis</span>');
   });
   it("escapes raw HTML and scripts", () => {
@@ -97,5 +97,21 @@ describe("markdown", () => {
   });
   it("code spans are not formatted", () => {
     expect(markdownToHtml("`**no**`")).toContain("<code>**no**</code>");
+  });
+});
+
+describe("toggleTaskItem", () => {
+  const body = "- [ ] a\n- [x] b\n\n```\n- [ ] in code\n```\n> - [ ] quoted\n* [ ] c";
+  it("toggles by document order and skips code and quotes", () => {
+    expect(toggleTaskItem(body, 0).split("\n")[0]).toBe("- [x] a");
+    expect(toggleTaskItem(body, 1).split("\n")[1]).toBe("- [ ] b");
+    expect(toggleTaskItem(body, 2).split("\n")[7]).toBe("* [x] c");
+  });
+  it("matches the indices the renderer emits", () => {
+    const html = markdownToHtml(body);
+    expect([...html.matchAll(/data-task="(\d+)"/g)].map((m) => m[1])).toEqual(["0", "1", "2"]);
+  });
+  it("out of range changes nothing", () => {
+    expect(toggleTaskItem(body, 9)).toBe(body);
   });
 });

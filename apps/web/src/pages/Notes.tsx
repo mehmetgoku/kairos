@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { compareNotes, deriveTitle, foldersOf, markdownToHtml, searchNotes, snippet, tagCounts, type Note } from "@focusdeck/core";
+import { compareNotes, deriveTitle, foldersOf, markdownToHtml, searchNotes, snippet, tagCounts, toggleTaskItem, type Note } from "@focusdeck/core";
 import { addNote, deleteNote, getSession, saveNote, setPinned, useNotes, type NoteDraft } from "../data/notes";
 import { useTasks } from "../data/tasks";
 
@@ -154,7 +154,13 @@ export function Notes() {
             {mode === "edit" ? (
               <textarea className="note-body" value={draft.body} onChange={(e) => edit({ body: e.target.value })} placeholder={t("notes.bodyPlaceholder")} spellCheck />
             ) : (
-              <div className="md" dangerouslySetInnerHTML={{ __html: html || `<p class="muted">${t("notes.emptyPreview")}</p>` }} />
+              <div
+                className="md"
+                onClick={(e) => {
+                  const el = e.target as HTMLElement;
+                  if (el instanceof HTMLInputElement && el.dataset.task != null) edit({ body: toggleTaskItem(draft.body, Number(el.dataset.task)) });
+                }}
+                dangerouslySetInnerHTML={{ __html: html || `<p class="muted">${t("notes.emptyPreview")}</p>` }} />
             )}
             {current.tags.length > 0 && <div className="chips">{current.tags.map((x) => <span key={x} className="badge">#{x}</span>)}</div>}
           </>
