@@ -5,3 +5,5 @@ dist
 !.env.example
 *.log
 .DS_Store
+apps/web/src-tauri/target
+apps/web/src-tauri/gen

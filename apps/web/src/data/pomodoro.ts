@@ -17,6 +17,7 @@ import {
 } from "@focusdeck/core";
 import i18n from "../i18n";
 import { APP_NAME } from "../lib/brand";
+import { isDesktop } from "../lib/native";
 import { db } from "./db";
 import { repo } from "./index-repo";
 
@@ -154,6 +155,7 @@ export class TimerController {
 export const timer = new TimerController();
 
 async function ensureNotificationPermission() {
+  if (isDesktop) return; // the desktop shell asks once at launch and sends the notification itself
   if (typeof Notification !== "undefined" && Notification.permission === "default") {
     try {
       await Notification.requestPermission();
@@ -164,6 +166,7 @@ async function ensureNotificationPermission() {
 }
 
 function notifyDone(phase: Phase) {
+  if (isDesktop) return; // sent natively by the Rust side so it also fires when the window is closed
   beep();
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   const body = phase === "focus" ? i18n.t("timer.notifyFocusDone") : i18n.t("timer.notifyBreakDone");

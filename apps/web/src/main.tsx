@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import "./i18n";
 import { App } from "./App";
 import "./styles.css";
+import { initDesktop } from "./lib/desktop-bridge";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -12,3 +13,5 @@ createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+void initDesktop();

@@ -1,10 +1,16 @@
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { useTranslation } from "react-i18next";
+import { isDesktop } from "../lib/native";
 
 const HOUR = 3_600_000;
 
 /** Tells people when a newer version has been downloaded and applies it on request. */
+/** The desktop app has no service worker; it is updated by installing a new build. */
 export function UpdatePrompt() {
+  return isDesktop ? null : <WebUpdatePrompt />;
+}
+
+function WebUpdatePrompt() {
   const { t } = useTranslation();
   const {
     needRefresh: [needRefresh, setNeedRefresh],
