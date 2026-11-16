@@ -389,5 +389,10 @@
     "verdictSetup": "Yalnızca ilk istek yavaş: şebekenin yeni bağlantı açması yavaş (DNS ya da mobil şebeke). Sonraki istekler hızlı, yani bağlandıktan sonra senkron sorunsuz çalışır.",
     "verdictSlow": "Her istek yavaş: bağlantının kendisi şu an yavaş.",
     "verdictFail": "Bazı istekler başarısız oldu. Sunucuya buradan güvenilir şekilde ulaşılamıyor."
+  },
+  "update": {
+    "available": "Yeni sürüm hazır.",
+    "reload": "Yenile",
+    "later": "Sonra"
   }
 }

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Placeholder } from "./pages/Placeholder";
 import { SyncBadge } from "./components/SyncSettings";
 import { NavIcon } from "./components/NavIcon";
+import { UpdatePrompt } from "./components/UpdatePrompt";
 import { Settings } from "./pages/Settings";
 import { Analytics } from "./pages/Analytics";
 import { Habits } from "./pages/Habits";
@@ -37,6 +38,7 @@ export function App() {
           <Route path="/settings" element={<Settings />} />
         </Routes>
       </main>
+      <UpdatePrompt />
     </div>
   );
 }

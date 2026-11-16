@@ -19,7 +19,6 @@ select { background:var(--panel); color:var(--text); border:1px solid #334155; b
   .nav-link .nav-full { display:none; } .nav-link .nav-short { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .nav-link.active { color:var(--accent); }
 }
-}
 h2 { font-size:1.1rem; margin-top:28px; }
 input[type=number], .label-input { background:var(--panel); color:var(--text); border:1px solid #334155; border-radius:8px; padding:8px; font:inherit; }
 .check { display:flex; align-items:center; gap:8px; margin:8px 0; }
@@ -129,3 +128,6 @@ body { padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset
 /* desktop sidebar: icon + full label; the short label is for the phone bar only */
 .nav-link { display:flex; align-items:center; } .nav-icon { flex:none; } .nav-short { display:none; }
 @media (min-width: 701px) { .nav-link { gap:10px; } }
+
+.update-toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 76px); z-index:20; display:flex; align-items:center; gap:10px; background:var(--panel); border:1px solid var(--accent); border-radius:12px; padding:8px 12px; box-shadow:0 6px 24px rgba(0,0,0,.45); max-width:calc(100vw - 24px); }
+@media (min-width: 701px) { .update-toast { bottom:24px; } }

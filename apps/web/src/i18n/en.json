@@ -389,5 +389,10 @@
     "verdictSetup": "Only the first request is slow: your network is slow to open a new connection (DNS or mobile network). Later requests are fast, so syncing is fine once connected.",
     "verdictSlow": "Every request is slow: the connection itself is slow right now.",
     "verdictFail": "Some requests failed. The server could not be reached reliably from here."
+  },
+  "update": {
+    "available": "A new version is ready.",
+    "reload": "Reload",
+    "later": "Later"
   }
 }
