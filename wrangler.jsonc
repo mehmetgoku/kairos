@@ -1,6 +1,6 @@
 {
-  // Static hosting for the FocusDeck PWA (Workers static assets).
-  "name": "focusdeck",
+  // Static hosting for the Kairos PWA (Workers static assets).
+  "name": "kairos",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "preview_urls": false,

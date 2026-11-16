@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "FocusDeck"
+    "name": "Kairos"
   },
   "nav": {
     "timer": "Timer",
@@ -366,8 +366,8 @@
     "conflictErase": "Erase this device and use this account",
     "conflictEraseConfirm": "Erase everything on this device and download this account's data instead?",
     "erase": "Erase data on this device",
-    "eraseHelp": "Removes all FocusDeck data stored on this device only. Data already in your account is not deleted and downloads again if you are signed in.",
-    "eraseConfirm": "Erase all FocusDeck data on this device? This cannot be undone.",
+    "eraseHelp": "Removes all Kairos data stored on this device only. Data already in your account is not deleted and downloads again if you are signed in.",
+    "eraseConfirm": "Erase all Kairos data on this device? This cannot be undone.",
     "unreachable": "Couldn't reach the server. Check your connection and try again."
   }
 }

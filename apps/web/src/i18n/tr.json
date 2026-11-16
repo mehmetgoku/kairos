@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "FocusDeck"
+    "name": "Kairos"
   },
   "nav": {
     "timer": "Zamanlayıcı",
@@ -366,8 +366,8 @@
     "conflictErase": "Bu cihazı sil ve bu hesabı kullan",
     "conflictEraseConfirm": "Bu cihazdaki her şey silinsin ve bu hesabın verileri indirilsin mi?",
     "erase": "Bu cihazdaki verileri sil",
-    "eraseHelp": "FocusDeck'in yalnızca bu cihazda saklanan verilerini siler. Hesabındaki veriler silinmez; giriş yaptıysan yeniden iner.",
-    "eraseConfirm": "Bu cihazdaki tüm FocusDeck verileri silinsin mi? Geri alınamaz.",
+    "eraseHelp": "Kairos'un yalnızca bu cihazda saklanan verilerini siler. Hesabındaki veriler silinmez; giriş yaptıysan yeniden iner.",
+    "eraseConfirm": "Bu cihazdaki tüm Kairos verileri silinsin mi? Geri alınamaz.",
     "unreachable": "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene."
   }
 }

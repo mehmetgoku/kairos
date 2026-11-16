@@ -1,4 +1,4 @@
--- FocusDeck: full database setup. Paste this whole file into Supabase > SQL Editor and press Run.
+-- Kairos: full database setup. Paste this whole file into Supabase > SQL Editor and press Run.
 -- (Generated from migrations/0001 + 0002; run it once on a fresh project.)
 
 -- FocusDeck initial schema.

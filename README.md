@@ -1,4 +1,4 @@
-# FocusDeck
+# Kairos
 
 Pomodoro, tasks, notes and habit tracking with analytics. Local-first: everything works offline and
 syncs across devices through your own Supabase project.

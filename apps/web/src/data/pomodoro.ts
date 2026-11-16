@@ -16,6 +16,7 @@ import {
   type Phase,
 } from "@focusdeck/core";
 import i18n from "../i18n";
+import { APP_NAME } from "../lib/brand";
 import { db } from "./db";
 import { repo } from "./index-repo";
 
@@ -167,7 +168,7 @@ function notifyDone(phase: Phase) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   const body = phase === "focus" ? i18n.t("timer.notifyFocusDone") : i18n.t("timer.notifyBreakDone");
   try {
-    new Notification("FocusDeck", { body, icon: "/icon.svg" });
+    new Notification(APP_NAME, { body, icon: "/icon.svg" });
   } catch {
     /* some mobile browsers require a service worker; the beep still plays */
   }

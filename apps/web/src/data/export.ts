@@ -16,7 +16,7 @@ const live = <T extends { deletedAt?: unknown }>(rows: T[]) => rows.filter((r) =
 
 export async function exportSessionsCsv() {
   const rows = live(await db.sessions.toArray()).sort((a, b) => (a.startedAt as number) - (b.startedAt as number));
-  download(`focusdeck-sessions-${stamp()}.csv`, "text/csv", "﻿" + toCsv(
+  download(`kairos-sessions-${stamp()}.csv`, "text/csv", "﻿" + toCsv(
     ["started_at", "ended_at", "type", "status", "planned_sec", "actual_sec", "label", "task_id", "project_id"],
     rows.map((r) => ({
       started_at: iso(r.startedAt), ended_at: iso(r.endedAt), type: r.type as string, status: r.status as string,
@@ -29,7 +29,7 @@ export async function exportSessionsCsv() {
 export async function exportHabitLogsCsv() {
   const [logs, habits] = await Promise.all([db.habit_logs.toArray(), db.habits.toArray()]);
   const names = new Map(habits.map((h) => [h.id, h.name as string]));
-  download(`focusdeck-habit-logs-${stamp()}.csv`, "text/csv", "﻿" + toCsv(
+  download(`kairos-habit-logs-${stamp()}.csv`, "text/csv", "﻿" + toCsv(
     ["date", "habit", "status", "value", "excuse_tag", "excuse_reason"],
     live(logs).sort((a, b) => ((a.date as string) < (b.date as string) ? -1 : 1)).map((r) => ({
       date: r.date as string, habit: names.get(r.habitId as string) ?? "", status: r.status as string,
@@ -40,7 +40,7 @@ export async function exportHabitLogsCsv() {
 
 export async function exportTasksCsv() {
   const rows = live(await db.tasks.toArray());
-  download(`focusdeck-tasks-${stamp()}.csv`, "text/csv", "﻿" + toCsv(
+  download(`kairos-tasks-${stamp()}.csv`, "text/csv", "﻿" + toCsv(
     ["title", "status", "priority", "due_date", "est_pomodoros", "created_at", "completed_at"],
     rows.map((r) => ({
       title: r.title as string, status: r.status as string, priority: r.priority as number, due_date: r.dueDate as string | null,
@@ -50,7 +50,7 @@ export async function exportTasksCsv() {
 }
 
 export function exportMetricsCsv(rangeLabel: string, results: (MetricResult & { label: string })[]) {
-  download(`focusdeck-metrics-${stamp()}.csv`, "text/csv", "﻿" + toCsv(
+  download(`kairos-metrics-${stamp()}.csv`, "text/csv", "﻿" + toCsv(
     ["metric_id", "metric", "range", "value", "previous_value", "change_pct", "unit"],
     results.map((m) => ({
       metric_id: m.id, metric: m.label, range: rangeLabel, value: m.value, previous_value: m.previous,
@@ -64,6 +64,6 @@ export async function exportAllJson() {
   const [projects, tasks, sessions, notes, habits, habitLogs, settings] = await Promise.all([
     db.projects.toArray(), db.tasks.toArray(), db.sessions.toArray(), db.notes.toArray(), db.habits.toArray(), db.habit_logs.toArray(), db.settings.toArray(),
   ]);
-  const data = { app: "focusdeck", version: 1, exportedAt: new Date().toISOString(), projects: live(projects), tasks: live(tasks), sessions: live(sessions), notes: live(notes), habits: live(habits), habitLogs: live(habitLogs), settings: live(settings) };
-  download(`focusdeck-backup-${stamp()}.json`, "application/json", JSON.stringify(data, null, 2));
+  const data = { app: "kairos", version: 1, exportedAt: new Date().toISOString(), projects: live(projects), tasks: live(tasks), sessions: live(sessions), notes: live(notes), habits: live(habits), habitLogs: live(habitLogs), settings: live(settings) };
+  download(`kairos-backup-${stamp()}.json`, "application/json", JSON.stringify(data, null, 2));
 }

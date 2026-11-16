@@ -6,6 +6,7 @@ import { db, timer } from "../data";
 import { useTasks } from "../data/tasks";
 import { dayStartFromRow } from "../lib/prefs";
 import { addNote } from "../data/notes";
+import { APP_NAME } from "../lib/brand";
 
 const PHASES: Phase[] = ["focus", "short", "long"];
 const tzOffsetMin = () => -new Date().getTimezoneOffset();
@@ -25,9 +26,9 @@ export function Timer() {
   useEffect(() => setLabel(state.label ?? ""), [state.label]);
 
   useEffect(() => {
-    document.title = idle ? "FocusDeck" : `${clock} · ${t(`timer.phase.${state.phase}`)}`;
+    document.title = idle ? APP_NAME : `${clock} · ${t(`timer.phase.${state.phase}`)}`;
     return () => {
-      document.title = "FocusDeck";
+      document.title = APP_NAME;
     };
   }, [clock, idle, state.phase, t]);
 

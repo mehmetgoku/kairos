@@ -8,8 +8,8 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
-        name: "FocusDeck",
-        short_name: "FocusDeck",
+        name: "Kairos",
+        short_name: "Kairos",
         description: "Pomodoro, tasks, notes and habits",
         theme_color: "#0f172a",
         background_color: "#0f172a",
