@@ -37,7 +37,8 @@
     "dayEnd": "My day ends at",
     "dayEndInvalid": "Pick a time between 00:00 and {{max}}.",
     "dayEndMidnight": "Days end at midnight. Set a later time if you work past midnight; it keeps late-night sessions and habits on the day you think of them as.",
-    "dayEndExample": "Anything before {{time}} counts toward the previous day (a session at {{early}} belongs to yesterday). Used by Today, habits and analytics, on all your devices."
+    "dayEndExample": "Anything before {{time}} counts toward the previous day (a session at {{early}} belongs to yesterday). Used by Today, habits and analytics, on all your devices.",
+    "version": "Version"
   },
   "timer": {
     "phase": {

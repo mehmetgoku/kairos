@@ -37,7 +37,8 @@
     "dayEnd": "Günüm şu saatte biter",
     "dayEndInvalid": "00:00 ile {{max}} arasında bir saat seç.",
     "dayEndMidnight": "Günler gece yarısı biter. Gece yarısından sonra çalışıyorsan daha geç bir saat seç; gece geç saatteki seans ve alışkanlıklar senin için ait olduğu güne yazılır.",
-    "dayEndExample": "{{time}} öncesi önceki güne sayılır ({{early}} saatindeki bir seans dünün sayılır). Bugün, alışkanlıklar ve analizlerde, tüm cihazlarında geçerlidir."
+    "dayEndExample": "{{time}} öncesi önceki güne sayılır ({{early}} saatindeki bir seans dünün sayılır). Bugün, alışkanlıklar ve analizlerde, tüm cihazlarında geçerlidir.",
+    "version": "Sürüm"
   },
   "timer": {
     "phase": {

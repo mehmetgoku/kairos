@@ -93,6 +93,8 @@ export function Settings() {
 
       <p className="muted">
         {t("settings.device")}: <code>{device}</code>
+        <br />
+        {t("settings.version")}: <code>{typeof __BUILD_TIME__ === "string" ? __BUILD_TIME__ : "dev"}</code>
       </p>
     </section>
   );
