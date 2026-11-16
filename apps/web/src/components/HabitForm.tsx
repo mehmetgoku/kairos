@@ -67,14 +67,18 @@ export function HabitForm({ initial, onSave, onCancel }: { initial?: Habit; onSa
   return (
     <form className="card habit-form" onSubmit={(e) => void submit(e)}>
       <div className="row">
-        <select value={icon} onChange={(e) => setIcon(e.target.value)} aria-label={t("habits.form.icon")}>
-          {ICONS.map((i) => <option key={i}>{i}</option>)}
-        </select>
         <input className="grow" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("habits.form.name")} maxLength={80} autoFocus />
         <div className="swatches">
           {COLORS.map((c) => (
             <button type="button" key={c} className={c === color ? "swatch on" : "swatch"} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />
           ))}
+        </div>
+      </div>
+
+      <div className="fld">
+        <span className="fld-l">{t("habits.form.icon")}</span>
+        <div className="emoji-grid" role="radiogroup" aria-label={t("habits.form.icon")}>
+          {ICONS.map((i) => <button key={i} type="button" role="radio" aria-checked={icon === i} className={icon === i ? "emoji on" : "emoji"} onClick={() => setIcon(i)}>{i}</button>)}
         </div>
       </div>
 

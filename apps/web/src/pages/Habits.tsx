@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { addDays, computeStreaks, dayCells, isFlexible, isScheduledDay, monthKey, periodProgress, weekStart } from "@focusdeck/core";
 import { HabitDetail } from "../components/HabitDetail";
+import { Icon } from "../components/Icon";
 import { HabitForm } from "../components/HabitForm";
 import { type Habit, type LogRow, addHabit, bumpLog, clearLog, deleteHabit, setLog, toDef, updateHabit, useHabitLogs, useHabits } from "../data/habits";
 import { todayStr } from "../data/tasks";
@@ -69,7 +70,7 @@ export function Habits() {
               </span>
             </span>
           </button>
-          <span className="streak" title={t("habits.stats.current")}>🔥 {streak.current}</span>
+          <span className="streak" title={t("habits.stats.current")}><Icon name="flame" size={15} />{streak.current}</span>
         </div>
 
         <div className="strip" aria-hidden>
@@ -80,23 +81,23 @@ export function Habits() {
           <div className="habit-controls">
             {numeric ? (
               <>
-                <button className="btn sm" onClick={() => void bumpLog(h.id, date, -1)} disabled={value <= 0}>−</button>
+                <button className="btn sm" onClick={() => void bumpLog(h.id, date, -1)} disabled={value <= 0} aria-label="−"><Icon name="minus" size={15} /></button>
                 <span className="amount"><input type="number" min={0} step="any" value={value || ""} placeholder="0"
                   onChange={(e) => { const v = Number(e.target.value); if (v > 0) void setLog(h.id, date, { status: "done", value: v }); else void clearLog(h.id, date); }} /> / {h.target} {h.unit}</span>
-                <button className="btn sm" onClick={() => void bumpLog(h.id, date, 1)}>+</button>
+                <button className="btn sm" onClick={() => void bumpLog(h.id, date, 1)} aria-label="+"><Icon name="plus" size={15} /></button>
               </>
             ) : (
               <button className={isDone ? "btn sm primary" : "btn sm"} onClick={() => (isDone ? void clearLog(h.id, date) : void setLog(h.id, date, { status: "done" }))}>
-                {isDone ? `✓ ${t("habits.status.done")}` : t("habits.markDone")}
+                {isDone ? <><Icon name="check" size={15} />{t("habits.status.done")}</> : t("habits.markDone")}
               </button>
             )}
             {log?.status === "skipped" ? (
-              <button className="btn sm" onClick={() => void clearLog(h.id, date)}>{t("habits.status.skipped")} ×</button>
+              <button className="btn sm" onClick={() => void clearLog(h.id, date)}>{t("habits.status.skipped")}<Icon name="x" size={13} /></button>
             ) : (
               !isDone && <button className="btn sm" onClick={() => void setLog(h.id, date, { status: "skipped" })}>{t("habits.skip")}</button>
             )}
             {log?.status === "excused" ? (
-              <button className="btn sm" onClick={() => void clearLog(h.id, date)}>{t(`habits.tag.${log.excuseTag ?? "other"}`)} ×</button>
+              <button className="btn sm" onClick={() => void clearLog(h.id, date)}>{t(`habits.tag.${log.excuseTag ?? "other"}`)}<Icon name="x" size={13} /></button>
             ) : (
               !isDone && h.toleranceQuota > 0 && <button className="btn sm" onClick={() => setExcuseFor(excuseFor === h.id ? null : h.id)}>{t("habits.useTolerance")}</button>
             )}
@@ -133,15 +134,15 @@ export function Habits() {
     <section>
       <div className="row between">
         <h1>{t("nav.habits")}</h1>
-        <button className="btn primary" onClick={() => setAdding(!adding)}>{adding ? t("habits.form.cancel") : `＋ ${t("habits.new")}`}</button>
+        <button className="btn primary" onClick={() => setAdding(!adding)}>{adding ? t("habits.form.cancel") : <><Icon name="plus" size={18} />{t("habits.new")}</>}</button>
       </div>
 
       {adding && <HabitForm onCancel={() => setAdding(false)} onSave={async (h) => { await addHabit(h); setAdding(false); }} />}
 
       <div className="daynav">
-        <button className="icon" onClick={() => setDate(addDays(date, -1))} aria-label={t("habits.prevDay")}>‹</button>
+        <button className="icon" onClick={() => setDate(addDays(date, -1))} aria-label={t("habits.prevDay")}><Icon name="chevronLeft" size={20} /></button>
         <strong>{dateLabel}</strong>
-        <button className="icon" onClick={() => setDate(addDays(date, 1))} disabled={date >= today} aria-label={t("habits.nextDay")}>›</button>
+        <button className="icon" onClick={() => setDate(addDays(date, 1))} disabled={date >= today} aria-label={t("habits.nextDay")}><Icon name="chevronRight" size={20} /></button>
         {date !== today && <button className="chip" onClick={() => setDate(today)}>{t("habits.today")}</button>}
         <span className="muted small">{due.filter((h) => { const l = logsOf(h.id).find((x) => x.date === date); return l?.status === "done"; }).length}/{due.length}</span>
       </div>

@@ -120,5 +120,5 @@ export function SyncBadge() {
   const s = useSyncExternalStore(sync.subscribe, sync.getSnapshot);
   if (s.state === "unconfigured" || s.state === "signed-out") return null;
   const label = s.state === "syncing" ? t("sync.syncing") : s.state === "error" ? t("sync.error") : s.state === "account-conflict" ? t("sync.attention") : s.pending > 0 ? t("sync.pending", { count: s.pending }) : t("sync.synced");
-  return <div className={`sync-badge ${s.state}`} title={s.error ?? ""}>● {label}</div>;
+  return <div className={`sync-badge ${s.state}`} title={s.error ?? ""}>{label}</div>;
 }

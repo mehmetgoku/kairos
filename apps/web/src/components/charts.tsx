@@ -27,7 +27,7 @@ export function BarChart({ data, color = "var(--accent)", format, height = 150, 
     <svg viewBox={`0 0 ${W} ${height}`} className="chart" role="img" aria-label="bar chart">
       {[0, 0.5, 1].map((f) => (
         <g key={f}>
-          <line x1={pad.l} x2={W - pad.r} y1={pad.t + inner.h * (1 - f)} y2={pad.t + inner.h * (1 - f)} stroke="#334155" strokeWidth="1" />
+          <line x1={pad.l} x2={W - pad.r} y1={pad.t + inner.h * (1 - f)} y2={pad.t + inner.h * (1 - f)} stroke="rgba(148,163,184,0.18)" strokeWidth="1" />
           <text x={pad.l - 6} y={pad.t + inner.h * (1 - f) + 4} textAnchor="end" className="axis">{format(max * f)}</text>
         </g>
       ))}
@@ -70,7 +70,7 @@ export function LineChart({ points, format, color = "var(--accent)", height = 14
     <svg viewBox={`0 0 ${W} ${height}`} className="chart" role="img" aria-label="line chart">
       {[0, 0.5, 1].map((f) => (
         <g key={f}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(max * f)} y2={y(max * f)} stroke="#334155" />
+          <line x1={pad.l} x2={W - pad.r} y1={y(max * f)} y2={y(max * f)} stroke="rgba(148,163,184,0.18)" />
           <text x={pad.l - 6} y={y(max * f) + 4} textAnchor="end" className="axis">{format(max * f)}</text>
         </g>
       ))}

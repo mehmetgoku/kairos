@@ -38,7 +38,8 @@
     "dayEndInvalid": "00:00 ile {{max}} arasında bir saat seç.",
     "dayEndMidnight": "Günler gece yarısı biter. Gece yarısından sonra çalışıyorsan daha geç bir saat seç; gece geç saatteki seans ve alışkanlıklar senin için ait olduğu güne yazılır.",
     "dayEndExample": "{{time}} öncesi önceki güne sayılır ({{early}} saatindeki bir seans dünün sayılır). Bugün, alışkanlıklar ve analizlerde, tüm cihazlarında geçerlidir.",
-    "version": "Sürüm"
+    "version": "Sürüm",
+    "general": "Genel"
   },
   "timer": {
     "phase": {
@@ -107,7 +108,10 @@
     "addSubtask": "Alt görev ekle",
     "delete": "Sil",
     "subtaskPlaceholder": "Alt görev…",
-    "notes": "Notlar"
+    "notes": "Notlar",
+    "priorityNone": "Yok",
+    "estimateHint": "Bunun kaç odak seansı süreceğini düşünüyorsun",
+    "estimateNone": "Belirtilmedi"
   },
   "habits": {
     "new": "Yeni alışkanlık",
@@ -252,7 +256,8 @@
     "saved": "Kaydedildi",
     "fromSession": "Odak seansından",
     "bodyPlaceholder": "Markdown ile yaz. Düzenlemek için #etiket kullan.",
-    "emptyPreview": "Önizlenecek bir şey yok."
+    "emptyPreview": "Önizlenecek bir şey yok.",
+    "clearFilter": "Filtreyi temizle"
   },
   "analytics": {
     "range": {
@@ -394,6 +399,24 @@
   "update": {
     "available": "Yeni sürüm hazır.",
     "reload": "Yenile",
-    "later": "Sonra"
+    "later": "Sonra",
+    "install": "Güncellemeyi yükle"
+  },
+  "updates": {
+    "heading": "Güncellemeler",
+    "title": "Güncellemeleri denetle",
+    "checking": "Denetleniyor…",
+    "check": "Güncellemeleri denetle",
+    "upToDate": "Güncelsin",
+    "checkedAt": "Son denetim: {{time}}",
+    "idleHelp": "Kairos açılırken ve saatte bir kez kendiliğinden de denetler.",
+    "availableTitle": "Yeni sürüm hazır ({{version}})",
+    "availableWeb": "Şimdi yükle. Uygulama birkaç saniye içinde yeniden yüklenir; verilerin bu cihazda kalır.",
+    "availableDesktop": "Şimdi yükle. Kairos güncellemeyi indirir, yeniden başlar ve tekrar açılır.",
+    "install": "Güncellemeyi yükle",
+    "installing": "Yükleniyor…",
+    "errorTitle": "Güncellemeler denetlenemedi",
+    "desktopApp": "masaüstü uygulaması",
+    "webApp": "web uygulaması"
   }
 }

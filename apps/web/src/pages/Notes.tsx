@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { compareNotes, deriveTitle, foldersOf, markdownToHtml, searchNotes, snippet, tagCounts, toggleTaskItem, type Note } from "@focusdeck/core";
+import { Icon } from "../components/Icon";
 import { addNote, deleteNote, getSession, saveNote, setPinned, useNotes, type NoteDraft } from "../data/notes";
 import { useTasks } from "../data/tasks";
 
@@ -90,9 +91,14 @@ export function Notes() {
     return (
       <li key={n.id} className={n.id === selected ? "note-item on" : "note-item"}>
         <button onClick={() => { flush(); setSelected(n.id); }}>
-          <span className="note-title">{n.pinned && "📌 "}{title}</span>
+          <span className="note-title">{n.pinned && <Icon name="pin" size={14} className="pin" />}{title}</span>
           <span className="muted small note-snippet">{snippet(n.body, query, 90) || "—"}</span>
-          <span className="muted small">{new Date(n.updatedAt).toLocaleDateString(i18n.language)}{n.folder ? ` · ${n.folder}` : ""}{n.taskId ? " · ✓" : ""}{n.sessionId ? " · 🍅" : ""}</span>
+          <span className="note-meta muted small">
+            {new Date(n.updatedAt).toLocaleDateString(i18n.language)}
+            {n.folder && <><Icon name="folder" size={12} />{n.folder}</>}
+            {n.taskId && <Icon name="tasks" size={12} />}
+            {n.sessionId && <Icon name="pomodoro" size={12} />}
+          </span>
         </button>
       </li>
     );
@@ -103,18 +109,18 @@ export function Notes() {
       <aside className="notes-side">
         <div className="row between">
           <h1 className="notes-h">{t("nav.notes")}</h1>
-          <button className="btn primary sm" onClick={() => void create()}>＋ {t("notes.new")}</button>
+          <button className="btn primary sm" onClick={() => void create()}><Icon name="plus" size={16} />{t("notes.new")}</button>
         </div>
         <input type="search" className="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("notes.search")} aria-label={t("notes.search")} />
         {taskFilter && (
           <div className="row small">
-            <span className="badge">✓ {filterTask?.title ?? t("notes.linkedTask")}</span>
-            <button className="chip" onClick={() => { params.delete("task"); setParams(params); }}>×</button>
+            <span className="badge"><Icon name="tasks" size={12} />{filterTask?.title ?? t("notes.linkedTask")}</span>
+            <button className="icon" aria-label={t("notes.clearFilter")} onClick={() => { params.delete("task"); setParams(params); }}><Icon name="x" size={16} /></button>
           </div>
         )}
         <div className="chips">
           <button className={folder === "all" ? "chip on" : "chip"} onClick={() => setFolder("all")}>{t("notes.allFolders")}</button>
-          {folders.map((f) => <button key={f} className={folder === f ? "chip on" : "chip"} onClick={() => setFolder(f)}>📁 {f}</button>)}
+          {folders.map((f) => <button key={f} className={folder === f ? "chip on" : "chip"} onClick={() => setFolder(f)}><Icon name="folder" size={14} />{f}</button>)}
         </div>
         {tags.length > 0 && (
           <div className="chips">
@@ -150,7 +156,7 @@ export function Notes() {
               <button className="btn sm" onClick={() => void setPinned(current.id, !current.pinned)}>{current.pinned ? t("notes.unpin") : t("notes.pin")}</button>
               <button className="btn sm danger" onClick={() => { if (confirm(t("notes.confirmDelete"))) { pending.current = null; void deleteNote(current.id).then(() => { loadedFor.current = null; setSelected(null); setDraft(null); }); } }}>{t("notes.delete")}</button>
             </div>
-            {sessionInfo && <p className="muted small">🍅 {t("notes.fromSession")}: {sessionInfo}</p>}
+            {sessionInfo && <p className="muted small"><Icon name="pomodoro" size={14} className="inline-ic" /> {t("notes.fromSession")}: {sessionInfo}</p>}
             {mode === "edit" ? (
               <textarea className="note-body" value={draft.body} onChange={(e) => edit({ body: e.target.value })} placeholder={t("notes.bodyPlaceholder")} spellCheck />
             ) : (

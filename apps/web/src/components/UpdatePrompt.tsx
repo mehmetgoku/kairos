@@ -1,32 +1,19 @@
-import { useRegisterSW } from "virtual:pwa-register/react";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { isDesktop } from "../lib/native";
+import { dismissUpdate, getUpdateState, installUpdate, subscribeUpdates } from "../lib/updater";
+import { Icon } from "./Icon";
 
-const HOUR = 3_600_000;
-
-/** Tells people when a newer version has been downloaded and applies it on request. */
-/** The desktop app has no service worker; it is updated by installing a new build. */
+/** Floating notice when a newer version is ready; the Settings page has the full update controls. */
 export function UpdatePrompt() {
-  return isDesktop ? null : <WebUpdatePrompt />;
-}
-
-function WebUpdatePrompt() {
   const { t } = useTranslation();
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
-    onRegisteredSW(_url, registration) {
-      // long-running installed apps check for a new version every hour as well as on launch
-      if (registration) setInterval(() => void registration.update(), HOUR);
-    },
-  });
-  if (!needRefresh) return null;
+  const u = useSyncExternalStore(subscribeUpdates, getUpdateState);
+  if (u.phase !== "available") return null;
   return (
     <div className="update-toast" role="status">
-      <span>{t("update.available")}</span>
-      <button className="btn sm primary" onClick={() => void updateServiceWorker(true)}>{t("update.reload")}</button>
-      <button className="btn sm" onClick={() => setNeedRefresh(false)} aria-label={t("update.later")}>×</button>
+      <Icon name="download" size={18} />
+      <span>{t("update.available")}{u.version ? ` (${u.version})` : ""}</span>
+      <button className="btn sm primary" onClick={() => void installUpdate()}>{t("update.install")}</button>
+      <button className="icon" onClick={dismissUpdate} aria-label={t("update.later")}><Icon name="x" size={16} /></button>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   weekStart,
   weekdayBreakdown,
 } from "@focusdeck/core";
+import { Icon } from "./Icon";
 import { type Habit, type LogRow, archiveHabit, deleteHabit, toDef, updateHabit } from "../data/habits";
 import { todayStr } from "../data/tasks";
 import { freqLabel, weekdayName } from "../lib/freq";
@@ -54,12 +55,12 @@ export function HabitDetail({ habit, logs, onEdit, onClose }: { habit: Habit; lo
     <div className="card detail">
       <div className="row between">
         <h2 className="detail-title">{habit.icon} {habit.name}</h2>
-        <button className="icon" onClick={onClose} aria-label={t("habits.close")}>×</button>
+        <button className="icon" onClick={onClose} aria-label={t("habits.close")}><Icon name="x" size={18} /></button>
       </div>
       <p className="muted">{freqLabel(habit.rule, t, i18n.language)}{numeric ? ` · ${habit.target} ${habit.unit}` : ""}</p>
 
       <div className="stats">
-        <div className="stat"><div className="stat-n">🔥 {s.current}</div><div className="muted small">{t("habits.stats.current")} ({unit})</div></div>
+        <div className="stat"><div className="stat-n"><Icon name="flame" size={20} className="flame" />{s.current}</div><div className="muted small">{t("habits.stats.current")} ({unit})</div></div>
         <div className="stat"><div className="stat-n">{s.longest}</div><div className="muted small">{t("habits.stats.longest")}</div></div>
         <div className="stat"><div className="stat-n">{s.strictLongest}</div><div className="muted small">{t("habits.stats.longestStrict")}</div></div>
         <div className="stat"><div className="stat-n">{s.totalDone}</div><div className="muted small">{t("habits.stats.totalDone")}</div></div>

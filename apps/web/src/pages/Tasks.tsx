@@ -13,6 +13,8 @@ import {
   pomodorosByTask,
   presetRule,
 } from "@focusdeck/core";
+import { Icon } from "../components/Icon";
+import { Stepper } from "../components/Stepper";
 import { timer } from "../data";
 import { useNotes } from "../data/notes";
 import { addProject, addTask, allSessions, deleteTask, todayStr, toggleTask, useProjects, useTasks } from "../data/tasks";
@@ -36,7 +38,7 @@ export function Tasks() {
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<Priority>(0);
   const [due, setDue] = useState("");
-  const [est, setEst] = useState("");
+  const [est, setEst] = useState<number | null>(null);
   const [repeat, setRepeat] = useState<Repeat>("none");
   const [project, setProject] = useState("");
   const [newProject, setNewProject] = useState("");
@@ -59,11 +61,11 @@ export function Tasks() {
       priority,
       dueDate,
       projectId: project || null,
-      estPomodoros: est ? Math.max(1, Math.round(Number(est))) : null,
+      estPomodoros: est,
       recurrence: repeat !== "none" && dueDate ? presetRule(repeat, dueDate) : null,
     });
     setTitle("");
-    setEst("");
+    setEst(null);
     setRepeat("none");
   }
 
@@ -85,29 +87,29 @@ export function Tasks() {
     const p = projectOf(task.projectId);
     const done = pomos[task.id] ?? 0;
     return (
-      <li className={`task ${child ? "child" : ""} ${task.status === "done" ? "is-done" : ""}`}>
+      <li className={`task prio-${task.priority} ${child ? "child" : ""} ${task.status === "done" ? "is-done" : ""}`}>
         <input type="checkbox" checked={task.status === "done"} onChange={() => void toggleTask(task)} aria-label={t("tasks.complete")} />
         <div className="task-main">
           <span className="task-title">{task.title}</span>
           <span className="badges">
             {task.priority > 0 && <span className={`badge prio${task.priority}`}>{t(`tasks.priority.${task.priority}`)}</span>}
-            {task.dueDate && <span className={isOverdue(task, today) ? "badge overdue" : "badge"}>{task.dueDate === today ? t("tasks.todayLabel") : task.dueDate}</span>}
-            {task.recurrence && <span className="badge">↻</span>}
-            {p && <span className="badge" style={{ borderColor: p.color, color: p.color }}>{p.name}</span>}
+            {task.dueDate && <span className={isOverdue(task, today) ? "badge overdue" : "badge"}><Icon name="calendar" size={12} />{task.dueDate === today ? t("tasks.todayLabel") : task.dueDate}</span>}
+            {task.recurrence && <span className="badge" title={t("tasks.repeat")}><Icon name="habits" size={12} />{t("tasks.repeat")}</span>}
+            {p && <span className="badge" style={{ borderColor: p.color, color: p.color }}><Icon name="folder" size={12} />{p.name}</span>}
             {(task.estPomodoros != null || done > 0) && (
-              <span className="badge">🍅 {done}{task.estPomodoros != null ? `/${task.estPomodoros}` : ""}</span>
+              <span className="badge" title={t("tasks.estimate")}><Icon name="pomodoro" size={12} />{done}{task.estPomodoros != null ? ` / ${task.estPomodoros}` : ""}</span>
             )}
           </span>
         </div>
         <div className="task-actions">
-          <button className="icon" title={t("tasks.notes")} onClick={() => nav(`/notes?task=${task.id}`)}>📝{noteCount(task.id) > 0 ? noteCount(task.id) : ""}</button>
+          <button className="icon" title={t("tasks.notes")} onClick={() => nav(`/notes?task=${task.id}`)}><Icon name="note" size={18} />{noteCount(task.id) > 0 && <span className="count">{noteCount(task.id)}</span>}</button>
           {task.status === "todo" && (
-            <button className="icon" title={t("tasks.focus")} onClick={() => focusOn(task)}>▶</button>
+            <button className="icon" title={t("tasks.focus")} onClick={() => focusOn(task)}><Icon name="play" size={18} /></button>
           )}
           {!child && task.status === "todo" && (
-            <button className="icon" title={t("tasks.addSubtask")} onClick={() => setSubFor(subFor === task.id ? null : task.id)}>＋</button>
+            <button className="icon" title={t("tasks.addSubtask")} onClick={() => setSubFor(subFor === task.id ? null : task.id)}><Icon name="plus" size={18} /></button>
           )}
-          <button className="icon" title={t("tasks.delete")} onClick={() => void deleteTask(task.id)}>×</button>
+          <button className="icon danger-hover" title={t("tasks.delete")} onClick={() => void deleteTask(task.id)}><Icon name="trash" size={18} /></button>
         </div>
       </li>
     );
@@ -118,21 +120,43 @@ export function Tasks() {
       <h1>{t("nav.tasks")}</h1>
 
       <form className="card add-task" onSubmit={submit}>
-        <input className="grow" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("tasks.newPlaceholder")} maxLength={200} />
-        <div className="add-row">
-          <select value={priority} onChange={(e) => setPriority(Number(e.target.value) as Priority)} aria-label={t("tasks.priorityLabel")}>
-            {[0, 1, 2, 3].map((p) => <option key={p} value={p}>{p === 0 ? t("tasks.priorityLabel") : t(`tasks.priority.${p}`)}</option>)}
-          </select>
-          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label={t("tasks.due")} />
-          <input type="number" min={1} max={30} value={est} onChange={(e) => setEst(e.target.value)} placeholder="🍅" aria-label={t("tasks.estimate")} className="narrow" />
-          <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)} aria-label={t("tasks.repeat")}>
-            {(["none", "daily", "weekdays", "weekly", "monthly"] as Repeat[]).map((r) => <option key={r} value={r}>{t(`tasks.repeatOpt.${r}`)}</option>)}
-          </select>
-          <select value={project} onChange={(e) => setProject(e.target.value)} aria-label={t("tasks.project")}>
-            <option value="">{t("tasks.noProject")}</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <button className="btn primary" type="submit">{t("tasks.add")}</button>
+        <div className="title-row">
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("tasks.newPlaceholder")} maxLength={200} aria-label={t("tasks.newPlaceholder")} />
+          <button className="btn primary" type="submit"><Icon name="plus" size={18} />{t("tasks.add")}</button>
+        </div>
+        <div className="form-grid">
+          <div className="fld span2">
+            <span className="fld-l">{t("tasks.priorityLabel")}</span>
+            <div className="seg" role="radiogroup" aria-label={t("tasks.priorityLabel")}>
+              {([0, 1, 2, 3] as Priority[]).map((p) => (
+                <button key={p} type="button" role="radio" aria-checked={priority === p} className={`p${p} ${priority === p ? "on" : ""}`} onClick={() => setPriority(p)}>
+                  {p > 0 && <i className="dot" />}{p === 0 ? t("tasks.priorityNone") : t(`tasks.priority.${p}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="fld">
+            <span className="fld-l">{t("tasks.due")}</span>
+            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          </label>
+          <div className="fld">
+            <span className="fld-l">{t("tasks.estimate")}</span>
+            <Stepper value={est} onChange={setEst} min={1} max={30} label={t("tasks.estimate")} emptyLabel={t("tasks.estimateNone")} unit={<Icon name="pomodoro" size={14} />} />
+            <span className="fld-hint">{t("tasks.estimateHint")}</span>
+          </div>
+          <label className="fld">
+            <span className="fld-l">{t("tasks.repeat")}</span>
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
+              {(["none", "daily", "weekdays", "weekly", "monthly"] as Repeat[]).map((r) => <option key={r} value={r}>{t(`tasks.repeatOpt.${r}`)}</option>)}
+            </select>
+          </label>
+          <label className="fld">
+            <span className="fld-l">{t("tasks.project")}</span>
+            <select value={project} onChange={(e) => setProject(e.target.value)}>
+              <option value="">{t("tasks.noProject")}</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
         </div>
       </form>
 

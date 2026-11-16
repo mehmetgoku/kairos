@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Kairos",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "app.kairos.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -11,7 +11,14 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "Kairos", "width": 1100, "height": 780, "minWidth": 420, "minHeight": 560 }
+      {
+        "label": "main",
+        "title": "Kairos",
+        "width": 1100,
+        "height": 780,
+        "minWidth": 420,
+        "minHeight": 560
+      }
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ornlzomtrgmshdoaiilk.supabase.co wss://ornlzomtrgmshdoaiilk.supabase.co; base-uri 'self'; form-action 'self'; frame-src 'none'"
@@ -19,10 +26,30 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "category": "Productivity",
     "shortDescription": "Pomodoro, tasks, notes and habits",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "macOS": { "minimumSystemVersion": "11.0" }
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhDM0REQ0I5MUNENDU4MjEKUldRaFdOUWN1ZHc5aktNa054UE9FUDBvU0d5S2c2aEkwcU94Yndmcjl6b2EwQWRBdDRTb0Q4S0EK",
+      "endpoints": [
+        "https://kairos.focusdeck.workers.dev/updates/latest.json"
+      ]
+    }
   }
 }

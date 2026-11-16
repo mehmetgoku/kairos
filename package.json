@@ -8,7 +8,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "ship": "pnpm --filter @focusdeck/web build && wrangler deploy"
+    "ship": "pnpm --filter @focusdeck/web build && wrangler deploy",
+    "release:desktop": "node scripts/release-desktop.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.162.0"

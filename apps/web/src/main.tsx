@@ -5,6 +5,7 @@ import "./i18n";
 import { App } from "./App";
 import "./styles.css";
 import { initDesktop } from "./lib/desktop-bridge";
+import { startUpdateChecks } from "./lib/updater";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -15,3 +16,4 @@ createRoot(document.getElementById("root")!).render(
 );
 
 void initDesktop();
+startUpdateChecks();

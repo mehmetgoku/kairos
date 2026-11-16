@@ -38,7 +38,8 @@
     "dayEndInvalid": "Pick a time between 00:00 and {{max}}.",
     "dayEndMidnight": "Days end at midnight. Set a later time if you work past midnight; it keeps late-night sessions and habits on the day you think of them as.",
     "dayEndExample": "Anything before {{time}} counts toward the previous day (a session at {{early}} belongs to yesterday). Used by Today, habits and analytics, on all your devices.",
-    "version": "Version"
+    "version": "Version",
+    "general": "General"
   },
   "timer": {
     "phase": {
@@ -107,7 +108,10 @@
     "addSubtask": "Add subtask",
     "delete": "Delete",
     "subtaskPlaceholder": "Subtask…",
-    "notes": "Notes"
+    "notes": "Notes",
+    "priorityNone": "None",
+    "estimateHint": "How many focus sessions you expect this to take",
+    "estimateNone": "Not set"
   },
   "habits": {
     "new": "New habit",
@@ -252,7 +256,8 @@
     "saved": "Saved",
     "fromSession": "From focus session",
     "bodyPlaceholder": "Write in Markdown. Use #tags to organize.",
-    "emptyPreview": "Nothing to preview."
+    "emptyPreview": "Nothing to preview.",
+    "clearFilter": "Clear filter"
   },
   "analytics": {
     "range": {
@@ -394,6 +399,24 @@
   "update": {
     "available": "A new version is ready.",
     "reload": "Reload",
-    "later": "Later"
+    "later": "Later",
+    "install": "Install update"
+  },
+  "updates": {
+    "heading": "Updates",
+    "title": "Check for updates",
+    "checking": "Checking…",
+    "check": "Check for updates",
+    "upToDate": "You're up to date",
+    "checkedAt": "Last checked at {{time}}",
+    "idleHelp": "Kairos also checks automatically when it opens and once an hour.",
+    "availableTitle": "A new version is ready ({{version}})",
+    "availableWeb": "Install it now. The app reloads in a moment; your data stays on this device.",
+    "availableDesktop": "Install it now. Kairos downloads the update, restarts and opens again.",
+    "install": "Install update",
+    "installing": "Installing…",
+    "errorTitle": "Couldn't check for updates",
+    "desktopApp": "desktop app",
+    "webApp": "web app"
   }
 }

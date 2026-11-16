@@ -6,6 +6,7 @@ import { db, timer } from "../data";
 import { useTasks } from "../data/tasks";
 import { dayStartFromRow } from "../lib/prefs";
 import { addNote } from "../data/notes";
+import { Icon } from "../components/Icon";
 import { APP_NAME } from "../lib/brand";
 
 const PHASES: Phase[] = ["focus", "short", "long"];
@@ -110,16 +111,16 @@ export function Timer() {
       <div className="controls">
         {idle && (
           <button className="btn primary" onClick={() => void timer.start(label.trim() || null)}>
-            {t("timer.start")}
+            <Icon name="play" size={19} />{t("timer.start")}
           </button>
         )}
-        {running && <button className="btn" onClick={() => void timer.pause()}>{t("timer.pause")}</button>}
+        {running && <button className="btn" onClick={() => void timer.pause()}><Icon name="pause" size={19} />{t("timer.pause")}</button>}
         {state.status === "paused" && (
-          <button className="btn primary" onClick={() => void timer.resume()}>{t("timer.resume")}</button>
+          <button className="btn primary" onClick={() => void timer.resume()}><Icon name="play" size={19} />{t("timer.resume")}</button>
         )}
         {!idle && (
           <button className="btn" onClick={() => void timer.end()}>
-            {state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
+            <Icon name={state.phase === "focus" ? "stop" : "skip"} size={18} />{state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
           </button>
         )}
       </div>

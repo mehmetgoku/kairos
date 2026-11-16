@@ -6,6 +6,7 @@ import {
   focusByHour, focusByProject, goalStats, habitOverview, habitsDaily, presetRange, previousRange, weekStart, weekdayBreakdown, weekdayTotals,
 } from "@focusdeck/core";
 import { BarChart, CalendarHeat, HBars, LineChart } from "../components/charts";
+import { Icon } from "../components/Icon";
 import { useAnalyticsData } from "../data/analytics";
 import { exportAllJson, exportHabitLogsCsv, exportMetricsCsv, exportSessionsCsv, exportTasksCsv } from "../data/export";
 import { weekdayName } from "../lib/freq";
@@ -63,19 +64,19 @@ export function Analytics() {
     const m = byId[id];
     if (!m) return null;
     const d = m.delta;
-    // treat changes that round to 0 as flat, so we never show "▲ 0%"
+    // treat changes that round to 0 as flat, so we never show an up arrow with 0%
     const tiny = d ? (d.pct != null ? Math.round(Math.abs(d.pct) * 100) === 0 : m.unit === "ratio" ? Math.round(Math.abs(d.abs) * 100) === 0 : d.abs === 0) : true;
     const up = d ? d.abs > 0 : false;
     const flat = !d || tiny;
     const good = up === m.higherIsBetter;
-    const text = d ? (d.pct != null ? `${up ? "▲" : "▼"} ${fmtPct(Math.abs(d.pct))}` : m.unit === "ratio" ? `${up ? "▲" : "▼"} ${Math.abs(Math.round(d.abs * 100))} pt` : `${up ? "▲" : "▼"} ${fmtUnit(m.unit, Math.abs(d.abs))}`) : "";
+    const body = d ? (d.pct != null ? fmtPct(Math.abs(d.pct)) : m.unit === "ratio" ? `${Math.abs(Math.round(d.abs * 100))} pt` : fmtUnit(m.unit, Math.abs(d.abs))) : "";
     return (
       <div className="metric" title={t(`analytics.help.${metricKey(id)}`)}>
         <div className="metric-v">{fmtUnit(m.unit, m.value)}</div>
         <div className="metric-l">{t(`analytics.metrics.${metricKey(id)}`)}</div>
         {compare && (
           <div className={`delta ${flat ? "flat" : good ? "good" : "bad"}`}>
-            {d ? (flat ? "＝" : text) : "–"} <span className="muted small">{t("analytics.vs")} {fmtUnit(m.unit, m.previous)}</span>
+            {d ? (flat ? <Icon name="minus" size={13} /> : <><Icon name={up ? "arrowUp" : "arrowDown"} size={13} />{body}</>) : "–"} <span className="muted small">{t("analytics.vs")} {fmtUnit(m.unit, m.previous)}</span>
           </div>
         )}
       </div>
@@ -202,7 +203,7 @@ export function Analytics() {
                     {overview.map((r) => (
                       <tr key={r.id}>
                         <td>{r.name}</td><td><strong>{fmtPct(r.rate)}</strong></td>{compare && <td className="muted">{fmtPct(r.prevRate)}</td>}
-                        <td>{r.done}/{r.done + r.missed} <span className="muted small">{unitName(r.unit)}</span></td><td>🔥 {r.current}</td><td>{r.longest}</td><td>{r.excused}</td>
+                        <td>{r.done}/{r.done + r.missed} <span className="muted small">{unitName(r.unit)}</span></td><td><span className="streak"><Icon name="flame" size={14} />{r.current}</span></td><td>{r.longest}</td><td>{r.excused}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -236,8 +237,10 @@ export function Analytics() {
                   <tr key={m.id}>
                     <td>{t(`analytics.metrics.${metricKey(m.id)}`)}</td><td><strong>{fmtUnit(m.unit, m.value)}</strong></td>
                     <td className="muted">{fmtUnit(m.unit, m.previous)}</td>
-                    <td className={m.delta && m.delta.abs !== 0 ? ((m.delta.abs > 0) === m.higherIsBetter ? "delta good" : "delta bad") : "delta flat"}>
-                      {m.delta ? (m.delta.abs === 0 ? "＝" : `${m.delta.abs > 0 ? "▲" : "▼"} ${m.delta.pct != null ? fmtPct(Math.abs(m.delta.pct)) : fmtUnit(m.unit, Math.abs(m.delta.abs))}`) : "–"}
+                    <td>
+                      <span className={m.delta && m.delta.abs !== 0 ? ((m.delta.abs > 0) === m.higherIsBetter ? "delta good" : "delta bad") : "delta flat"}>
+                        {m.delta ? (m.delta.abs === 0 ? <Icon name="minus" size={13} /> : <><Icon name={m.delta.abs > 0 ? "arrowUp" : "arrowDown"} size={13} />{m.delta.pct != null ? fmtPct(Math.abs(m.delta.pct)) : fmtUnit(m.unit, Math.abs(m.delta.abs))}</>) : "–"}
+                      </span>
                     </td>
                   </tr>
                 ))}

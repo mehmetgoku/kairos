@@ -18,3 +18,7 @@
 # hashed build files never change
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# the updater must always see the newest manifest
+/updates/latest.json
+  Cache-Control: no-cache

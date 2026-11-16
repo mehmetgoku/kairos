@@ -2,7 +2,7 @@ import { NavLink, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Placeholder } from "./pages/Placeholder";
 import { SyncBadge } from "./components/SyncSettings";
-import { NavIcon } from "./components/NavIcon";
+import { BrandMark, Icon, type IconName } from "./components/Icon";
 import { UpdatePrompt } from "./components/UpdatePrompt";
 import { Settings } from "./pages/Settings";
 import { Analytics } from "./pages/Analytics";
@@ -18,10 +18,10 @@ export function App() {
   return (
     <div className="shell">
       <nav className="nav">
-        <div className="brand">{t("app.name")}</div>
+        <div className="brand"><BrandMark size={28} /><span className="brand-name">{t("app.name")}</span></div>
         {NAV.map((k) => (
           <NavLink key={k} to={k === "timer" ? "/" : `/${k}`} end={k === "timer"} className="nav-link" aria-label={t(`nav.${k}`)}>
-            <NavIcon name={k} />
+            <Icon name={k as IconName} size={21} />
             <span className="nav-full">{t(`nav.${k}`)}</span>
             <span className="nav-short" aria-hidden="true">{t(`nav.short.${k}`)}</span>
           </NavLink>
