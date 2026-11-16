@@ -1,0 +1,6 @@
+{
+  "app": { "name": "FocusDeck" },
+  "nav": { "timer": "Zamanlayıcı", "tasks": "Görevler", "habits": "Alışkanlıklar", "notes": "Notlar", "analytics": "Analiz", "settings": "Ayarlar" },
+  "common": { "comingSoon": "Yakında" },
+  "settings": { "language": "Dil", "english": "English", "turkish": "Türkçe", "device": "Bu cihaz" }
+}

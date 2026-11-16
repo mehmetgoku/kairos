@@ -1,0 +1,32 @@
+import { NavLink, Route, Routes } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { Placeholder } from "./pages/Placeholder";
+import { Settings } from "./pages/Settings";
+
+const NAV = ["timer", "tasks", "habits", "notes", "analytics", "settings"] as const;
+
+export function App() {
+  const { t } = useTranslation();
+  return (
+    <div className="shell">
+      <nav className="nav">
+        <div className="brand">{t("app.name")}</div>
+        {NAV.map((k) => (
+          <NavLink key={k} to={k === "timer" ? "/" : `/${k}`} end={k === "timer"} className="nav-link">
+            {t(`nav.${k}`)}
+          </NavLink>
+        ))}
+      </nav>
+      <main className="main">
+        <Routes>
+          <Route path="/" element={<Placeholder name="timer" />} />
+          <Route path="/tasks" element={<Placeholder name="tasks" />} />
+          <Route path="/habits" element={<Placeholder name="habits" />} />
+          <Route path="/notes" element={<Placeholder name="notes" />} />
+          <Route path="/analytics" element={<Placeholder name="analytics" />} />
+          <Route path="/settings" element={<Settings />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
