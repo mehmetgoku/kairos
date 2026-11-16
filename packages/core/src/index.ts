@@ -7,3 +7,4 @@ export * from "./habits";
 export * from "./focus";
 export * from "./pomodoro";
 export * from "./tasks";
+export * from "./notes";

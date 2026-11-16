@@ -32,9 +32,9 @@ export async function saveConfig(cfg: PomodoroConfig): Promise<void> {
   else await repo.create("settings", { id: SETTINGS_ID, value: cfg });
 }
 
-export async function recordSession(rec: SessionRecord): Promise<void> {
+export async function recordSession(rec: SessionRecord) {
   const task = rec.taskId ? await db.tasks.get(rec.taskId) : undefined;
-  await repo.create("sessions", {
+  return repo.create("sessions", {
     type: rec.type,
     plannedSec: rec.plannedSec,
     actualSec: rec.actualSec,
@@ -47,7 +47,14 @@ export async function recordSession(rec: SessionRecord): Promise<void> {
   });
 }
 
+export interface LastSession {
+  id: string;
+  taskId: string | null;
+  label: string | null;
+}
+
 export interface TimerSnapshot {
+  lastSession: LastSession | null;
   state: TimerState;
   cfg: PomodoroConfig;
   now: number;
@@ -56,7 +63,7 @@ export interface TimerSnapshot {
 
 /** Owns the running timer: persists state, ticks, records sessions, notifies. */
 export class TimerController {
-  private snap: TimerSnapshot = { state: initialState(), cfg: DEFAULT_CONFIG, now: Date.now(), ready: false };
+  private snap: TimerSnapshot = { lastSession: null, state: initialState(), cfg: DEFAULT_CONFIG, now: Date.now(), ready: false };
   private listeners = new Set<() => void>();
   private interval: ReturnType<typeof setInterval> | null = null;
   private initPromise: Promise<void> | null = null;
@@ -115,12 +122,19 @@ export class TimerController {
     const now = Date.now();
     const { state, cfg } = this.snap;
     const r = finish(state, now, cfg);
-    if (r.session) await recordSession(r.session);
+    if (r.session) {
+      const row = await recordSession(r.session);
+      if (r.session.type === "focus" && r.completed) {
+        this.set({ lastSession: { id: row.id, taskId: r.session.taskId, label: r.session.label } });
+      }
+    }
     if (natural && r.completed) notifyDone(state.phase);
     let next = r.next;
     if (r.autoStart) next = start(next, now);
     await this.update(next);
   }
+
+  dismissLastSession = () => this.set({ lastSession: null });
 
   async applyConfig(cfg: PomodoroConfig) {
     await saveConfig(cfg);

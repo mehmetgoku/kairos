@@ -14,6 +14,7 @@ import {
   presetRule,
 } from "@focusdeck/core";
 import { timer } from "../data";
+import { useNotes } from "../data/notes";
 import { addProject, addTask, allSessions, deleteTask, todayStr, toggleTask, useProjects, useTasks } from "../data/tasks";
 
 const VIEWS: TaskView[] = ["today", "upcoming", "inbox", "done"];
@@ -25,6 +26,8 @@ export function Tasks() {
   const nav = useNavigate();
   const tasks = useTasks();
   const projects = useProjects() ?? [];
+  const noteList = useNotes() ?? [];
+  const noteCount = (id: string) => noteList.filter((n) => n.taskId === id).length;
   const sessions = useLiveQuery(allSessions, [], []);
   const pomos = useMemo(() => pomodorosByTask(sessions ?? []), [sessions]);
 
@@ -97,6 +100,7 @@ export function Tasks() {
           </span>
         </div>
         <div className="task-actions">
+          <button className="icon" title={t("tasks.notes")} onClick={() => nav(`/notes?task=${task.id}`)}>📝{noteCount(task.id) > 0 ? noteCount(task.id) : ""}</button>
           {task.status === "todo" && (
             <button className="icon" title={t("tasks.focus")} onClick={() => focusOn(task)}>▶</button>
           )}

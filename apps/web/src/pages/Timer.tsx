@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { type Phase, cycleProgress, dayOf, focusByDay, formatClock, remainingSec } from "@focusdeck/core";
 import { db, timer } from "../data";
 import { useTasks } from "../data/tasks";
+import { addNote } from "../data/notes";
 
 const PHASES: Phase[] = ["focus", "short", "long"];
 const tzOffsetMin = () => -new Date().getTimezoneOffset();
@@ -11,7 +12,8 @@ const tzOffsetMin = () => -new Date().getTimezoneOffset();
 export function Timer() {
   const { t } = useTranslation();
   const snap = useSyncExternalStore(timer.subscribe, timer.getSnapshot);
-  const { state, cfg, ready } = snap;
+  const { state, cfg, ready, lastSession } = snap;
+  const [sessionNote, setSessionNote] = useState("");
   const left = remainingSec(state, snap.now);
   const clock = formatClock(left);
   const running = state.status === "running";
@@ -124,6 +126,28 @@ export function Timer() {
           <span key={i} className={i < progress.done ? "dot on" : "dot"} />
         ))}
       </div>
+
+      {lastSession && (
+        <div className="card session-note">
+          <div className="muted">{t("timer.sessionNoteTitle")}{lastSession.label ? ` — ${lastSession.label}` : ""}</div>
+          <textarea value={sessionNote} onChange={(e) => setSessionNote(e.target.value)} placeholder={t("timer.sessionNotePlaceholder")} rows={3} />
+          <div className="row">
+            <button
+              className="btn sm primary"
+              disabled={!sessionNote.trim()}
+              onClick={() =>
+                void addNote({ title: lastSession.label ?? "", body: sessionNote.trim(), folder: "Sessions", taskId: lastSession.taskId, sessionId: lastSession.id }).then(() => {
+                  setSessionNote("");
+                  timer.dismissLastSession();
+                })
+              }
+            >
+              {t("timer.sessionNoteSave")}
+            </button>
+            <button className="btn sm" onClick={() => { setSessionNote(""); timer.dismissLastSession(); }}>{t("timer.sessionNoteSkip")}</button>
+          </div>
+        </div>
+      )}
 
       <div className="today card">
         <div className="muted">{t("timer.today")}</div>

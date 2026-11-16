@@ -52,7 +52,11 @@
     "notifyFocusDone": "Focus session complete. Time for a break.",
     "notifyBreakDone": "Break is over. Ready to focus?",
     "task": "Task",
-    "freeLabel": "No task (free label)"
+    "freeLabel": "No task (free label)",
+    "sessionNoteTitle": "Session complete. What did you get done?",
+    "sessionNotePlaceholder": "A few words about this session…",
+    "sessionNoteSave": "Save note",
+    "sessionNoteSkip": "Skip"
   },
   "tasks": {
     "newPlaceholder": "Add a task…",
@@ -89,7 +93,8 @@
     "focus": "Focus on this",
     "addSubtask": "Add subtask",
     "delete": "Delete",
-    "subtaskPlaceholder": "Subtask…"
+    "subtaskPlaceholder": "Subtask…",
+    "notes": "Notes"
   },
   "habits": {
     "new": "New habit",
@@ -208,6 +213,32 @@
         "90d": "90 days",
         "all": "All time"
       }
-    }
+    },
+    "archivedTitle": "Archived",
+    "restore": "Restore"
+  },
+  "notes": {
+    "new": "New",
+    "search": "Search notes…",
+    "allFolders": "All",
+    "empty": "No notes yet.",
+    "noResults": "No notes match.",
+    "pick": "Select a note or create a new one.",
+    "untitled": "Untitled",
+    "titlePlaceholder": "Title",
+    "edit": "Edit",
+    "preview": "Preview",
+    "folder": "Folder",
+    "noTask": "No linked task",
+    "linkedTask": "Linked task",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "delete": "Delete",
+    "confirmDelete": "Delete this note?",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "fromSession": "From focus session",
+    "bodyPlaceholder": "Write in Markdown. Use #tags to organize.",
+    "emptyPreview": "Nothing to preview."
   }
 }

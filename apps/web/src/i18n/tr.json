@@ -52,7 +52,11 @@
     "notifyFocusDone": "Odak seansı bitti. Mola zamanı.",
     "notifyBreakDone": "Mola bitti. Odaklanmaya hazır mısın?",
     "task": "Görev",
-    "freeLabel": "Görevsiz (serbest etiket)"
+    "freeLabel": "Görevsiz (serbest etiket)",
+    "sessionNoteTitle": "Seans bitti. Neler yaptın?",
+    "sessionNotePlaceholder": "Bu seans hakkında birkaç kelime…",
+    "sessionNoteSave": "Notu kaydet",
+    "sessionNoteSkip": "Atla"
   },
   "tasks": {
     "newPlaceholder": "Görev ekle…",
@@ -89,7 +93,8 @@
     "focus": "Buna odaklan",
     "addSubtask": "Alt görev ekle",
     "delete": "Sil",
-    "subtaskPlaceholder": "Alt görev…"
+    "subtaskPlaceholder": "Alt görev…",
+    "notes": "Notlar"
   },
   "habits": {
     "new": "Yeni alışkanlık",
@@ -208,6 +213,32 @@
         "90d": "90 gün",
         "all": "Tüm zamanlar"
       }
-    }
+    },
+    "archivedTitle": "Arşivlenenler",
+    "restore": "Geri yükle"
+  },
+  "notes": {
+    "new": "Yeni",
+    "search": "Notlarda ara…",
+    "allFolders": "Tümü",
+    "empty": "Henüz not yok.",
+    "noResults": "Eşleşen not yok.",
+    "pick": "Bir not seç ya da yeni oluştur.",
+    "untitled": "Başlıksız",
+    "titlePlaceholder": "Başlık",
+    "edit": "Düzenle",
+    "preview": "Önizleme",
+    "folder": "Klasör",
+    "noTask": "Bağlı görev yok",
+    "linkedTask": "Bağlı görev",
+    "pin": "Sabitle",
+    "unpin": "Sabitlemeyi kaldır",
+    "delete": "Sil",
+    "confirmDelete": "Bu not silinsin mi?",
+    "saving": "Kaydediliyor…",
+    "saved": "Kaydedildi",
+    "fromSession": "Odak seansından",
+    "bodyPlaceholder": "Markdown ile yaz. Düzenlemek için #etiket kullan.",
+    "emptyPreview": "Önizlenecek bir şey yok."
   }
 }

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { addDays, computeStreaks, dayCells, isFlexible, isScheduledDay, monthKey, periodProgress, weekStart } from "@focusdeck/core";
 import { HabitDetail } from "../components/HabitDetail";
 import { HabitForm } from "../components/HabitForm";
-import { type Habit, type LogRow, addHabit, bumpLog, clearLog, setLog, toDef, updateHabit, useHabitLogs, useHabits } from "../data/habits";
+import { type Habit, type LogRow, addHabit, bumpLog, clearLog, deleteHabit, setLog, toDef, updateHabit, useHabitLogs, useHabits } from "../data/habits";
 import { todayStr } from "../data/tasks";
 import { freqLabel } from "../lib/freq";
 
@@ -11,7 +11,10 @@ const TAGS = ["illness", "travel", "work", "vacation", "other"] as const;
 
 export function Habits() {
   const { t, i18n } = useTranslation();
-  const habits = (useHabits() ?? []).filter((h) => !h.archived);
+  const everything = useHabits() ?? [];
+  const habits = everything.filter((h) => !h.archived);
+  const archived = everything.filter((h) => h.archived);
+  const [showArchived, setShowArchived] = useState(false);
   const allLogs = useHabitLogs();
   const today = todayStr();
   const [date, setDate] = useState(today);
@@ -150,6 +153,28 @@ export function Habits() {
           <h3 className="muted">{t("habits.notToday")}</h3>
           <ul className="habitlist dim">{other.map(renderRow)}</ul>
         </>
+      )}
+      {archived.length > 0 && (
+        <div className="archived">
+          <button className="chip" onClick={() => setShowArchived(!showArchived)}>
+            {t("habits.archivedTitle")} ({archived.length})
+          </button>
+          {showArchived && (
+            <ul className="habitlist dim">
+              {archived.map((h) => (
+                <li key={h.id} className="habit" style={{ ["--hc" as string]: h.color }}>
+                  <div className="habit-top">
+                    <span className="habit-name"><span className="habit-icon">{h.icon}</span><span className="task-title">{h.name}</span></span>
+                    <span className="row">
+                      <button className="btn sm" onClick={() => void updateHabit(h.id, { archived: false })}>{t("habits.restore")}</button>
+                      <button className="btn sm danger" onClick={() => { if (confirm(t("habits.confirmDelete"))) void deleteHabit(h.id); }}>{t("habits.delete")}</button>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </section>
   );
