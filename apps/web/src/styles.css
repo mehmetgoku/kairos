@@ -16,3 +16,25 @@ select { background:var(--panel); color:var(--text); border:1px solid #334155; b
   .brand { display:none; }
   .nav-link { white-space:nowrap; }
 }
+h2 { font-size:1.1rem; margin-top:28px; }
+input[type=number], .label-input { background:var(--panel); color:var(--text); border:1px solid #334155; border-radius:8px; padding:8px; font:inherit; }
+.check { display:flex; align-items:center; gap:8px; margin:8px 0; }
+.timer { display:flex; flex-direction:column; align-items:center; gap:20px; }
+.tabs { display:flex; gap:6px; background:var(--panel); padding:4px; border-radius:12px; }
+.tab { background:none; border:0; color:var(--muted); padding:8px 14px; border-radius:8px; font:inherit; cursor:pointer; }
+.tab.active { background:var(--bg); color:var(--text); }
+.tab:disabled:not(.active) { opacity:.5; cursor:default; }
+.dial { --c:var(--accent); width:260px; height:260px; border-radius:50%; display:grid; place-items:center;
+  background:conic-gradient(var(--c) var(--p), #334155 0); }
+.dial.phase-short { --c:#22c55e; } .dial.phase-long { --c:#38bdf8; }
+.dial-inner { width:230px; height:230px; border-radius:50%; background:var(--bg); display:grid; place-content:center; text-align:center; }
+.clock { font-size:3.4rem; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:1px; }
+.label-input { width:min(360px,100%); text-align:center; }
+.controls { display:flex; gap:10px; }
+.btn { background:var(--panel); color:var(--text); border:1px solid #334155; border-radius:10px; padding:10px 22px; font:inherit; cursor:pointer; }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:#0f172a; font-weight:600; }
+.dots { display:flex; gap:8px; }
+.dot { width:10px; height:10px; border-radius:50%; background:#334155; } .dot.on { background:var(--accent); }
+.card { background:var(--panel); border-radius:12px; padding:14px 16px; width:min(420px,100%); }
+.today-row { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin:4px 0 10px; flex-wrap:wrap; }
+.bar { height:6px; background:#334155; border-radius:3px; overflow:hidden; } .bar-fill { height:100%; background:var(--accent); }

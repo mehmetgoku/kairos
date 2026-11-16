@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { Repo } from "./repo";
+import { repo } from "./index-repo";
 
-export { db };
-export const repo = new Repo(db);
+export { db, repo };
+export { timer } from "./pomodoro";

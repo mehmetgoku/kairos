@@ -1,6 +1,55 @@
 {
-  "app": { "name": "FocusDeck" },
-  "nav": { "timer": "Timer", "tasks": "Tasks", "habits": "Habits", "notes": "Notes", "analytics": "Analytics", "settings": "Settings" },
-  "common": { "comingSoon": "Coming soon" },
-  "settings": { "language": "Language", "english": "English", "turkish": "Türkçe", "device": "This device" }
+  "app": {
+    "name": "FocusDeck"
+  },
+  "nav": {
+    "timer": "Timer",
+    "tasks": "Tasks",
+    "habits": "Habits",
+    "notes": "Notes",
+    "analytics": "Analytics",
+    "settings": "Settings"
+  },
+  "common": {
+    "comingSoon": "Coming soon"
+  },
+  "settings": {
+    "language": "Language",
+    "english": "English",
+    "turkish": "Türkçe",
+    "device": "This device",
+    "pomodoro": "Pomodoro",
+    "focusMin": "Focus (min)",
+    "shortMin": "Short break (min)",
+    "longMin": "Long break (min)",
+    "longEvery": "Long break every N sessions",
+    "autoBreaks": "Auto-start breaks",
+    "autoFocus": "Auto-start focus",
+    "dailyGoal": "Daily focus goal (min)"
+  },
+  "timer": {
+    "phase": {
+      "focus": "Focus",
+      "short": "Short break",
+      "long": "Long break"
+    },
+    "status": {
+      "idle": "Ready",
+      "running": "Running",
+      "paused": "Paused"
+    },
+    "start": "Start",
+    "pause": "Pause",
+    "resume": "Resume",
+    "stop": "Stop",
+    "skip": "Skip break",
+    "labelPlaceholder": "What are you working on?",
+    "cycle": "Focus sessions in this cycle",
+    "today": "Today",
+    "min": "min",
+    "sessions": "sessions",
+    "goal": "goal",
+    "notifyFocusDone": "Focus session complete. Time for a break.",
+    "notifyBreakDone": "Break is over. Ready to focus?"
+  }
 }

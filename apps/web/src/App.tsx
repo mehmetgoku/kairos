@@ -2,6 +2,7 @@ import { NavLink, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Placeholder } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
+import { Timer } from "./pages/Timer";
 
 const NAV = ["timer", "tasks", "habits", "notes", "analytics", "settings"] as const;
 
@@ -19,7 +20,7 @@ export function App() {
       </nav>
       <main className="main">
         <Routes>
-          <Route path="/" element={<Placeholder name="timer" />} />
+          <Route path="/" element={<Timer />} />
           <Route path="/tasks" element={<Placeholder name="tasks" />} />
           <Route path="/habits" element={<Placeholder name="habits" />} />
           <Route path="/notes" element={<Placeholder name="notes" />} />

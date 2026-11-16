@@ -1,0 +1,122 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { useLiveQuery } from "dexie-react-hooks";
+import { type Phase, cycleProgress, dayOf, focusByDay, formatClock, remainingSec } from "@focusdeck/core";
+import { db, timer } from "../data";
+
+const PHASES: Phase[] = ["focus", "short", "long"];
+const tzOffsetMin = () => -new Date().getTimezoneOffset();
+
+export function Timer() {
+  const { t } = useTranslation();
+  const snap = useSyncExternalStore(timer.subscribe, timer.getSnapshot);
+  const { state, cfg, ready } = snap;
+  const left = remainingSec(state, snap.now);
+  const clock = formatClock(left);
+  const running = state.status === "running";
+  const idle = state.status === "idle";
+
+  const [label, setLabel] = useState("");
+  useEffect(() => setLabel(state.label ?? ""), [state.label]);
+
+  useEffect(() => {
+    document.title = idle ? "FocusDeck" : `${clock} · ${t(`timer.phase.${state.phase}`)}`;
+    return () => {
+      document.title = "FocusDeck";
+    };
+  }, [clock, idle, state.phase, t]);
+
+  const today = useLiveQuery(async () => {
+    const rows = await db.sessions.filter((r) => r.deletedAt == null).toArray();
+    const sessions = rows.map((r) => ({
+      startedAt: r.startedAt as number,
+      plannedSec: r.plannedSec as number,
+      actualSec: r.actualSec as number,
+      type: r.type as Phase,
+      status: r.status as "completed" | "cancelled",
+    }));
+    const key = dayOf(Date.now(), tzOffsetMin());
+    const sec = focusByDay(sessions, { tzOffsetMin: tzOffsetMin() })[key] ?? 0;
+    const count = sessions.filter(
+      (s) => s.type === "focus" && s.status === "completed" && dayOf(s.startedAt, tzOffsetMin()) === key,
+    ).length;
+    return { sec, count };
+  }, [], { sec: 0, count: 0 });
+
+  const progress = cycleProgress(state, cfg);
+  const goalSec = cfg.dailyGoalMin * 60;
+  const pct = Math.min(100, Math.round(((today?.sec ?? 0) / goalSec) * 100));
+  const ring = 1 - left / state.plannedSec;
+
+  if (!ready) return null;
+
+  return (
+    <section className="timer">
+      <div className="tabs" role="tablist">
+        {PHASES.map((p) => (
+          <button
+            key={p}
+            role="tab"
+            aria-selected={state.phase === p}
+            className={state.phase === p ? "tab active" : "tab"}
+            disabled={!idle}
+            onClick={() => void timer.setPhase(p)}
+          >
+            {t(`timer.phase.${p}`)}
+          </button>
+        ))}
+      </div>
+
+      <div className={`dial phase-${state.phase}`} style={{ ["--p" as string]: `${ring * 360}deg` }}>
+        <div className="dial-inner">
+          <div className="clock" aria-live="off">{clock}</div>
+          <div className="muted">{t(`timer.status.${state.status}`)}</div>
+        </div>
+      </div>
+
+      <input
+        className="label-input"
+        placeholder={t("timer.labelPlaceholder")}
+        value={label}
+        maxLength={120}
+        onChange={(e) => setLabel(e.target.value)}
+        onBlur={() => void timer.setLabel(label.trim() || null)}
+        disabled={state.phase !== "focus"}
+      />
+
+      <div className="controls">
+        {idle && (
+          <button className="btn primary" onClick={() => void timer.start(label.trim() || null)}>
+            {t("timer.start")}
+          </button>
+        )}
+        {running && <button className="btn" onClick={() => void timer.pause()}>{t("timer.pause")}</button>}
+        {state.status === "paused" && (
+          <button className="btn primary" onClick={() => void timer.resume()}>{t("timer.resume")}</button>
+        )}
+        {!idle && (
+          <button className="btn" onClick={() => void timer.end()}>
+            {state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
+          </button>
+        )}
+      </div>
+
+      <div className="dots" aria-label={t("timer.cycle")}>
+        {Array.from({ length: progress.total }, (_, i) => (
+          <span key={i} className={i < progress.done ? "dot on" : "dot"} />
+        ))}
+      </div>
+
+      <div className="today card">
+        <div className="muted">{t("timer.today")}</div>
+        <div className="today-row">
+          <strong>{Math.floor((today?.sec ?? 0) / 60)} {t("timer.min")}</strong>
+          <span className="muted">
+            {today?.count ?? 0} {t("timer.sessions")} · {t("timer.goal")} {cfg.dailyGoalMin} {t("timer.min")}
+          </span>
+        </div>
+        <div className="bar"><div className="bar-fill" style={{ width: `${pct}%` }} /></div>
+      </div>
+    </section>
+  );
+}

@@ -1,6 +1,55 @@
 {
-  "app": { "name": "FocusDeck" },
-  "nav": { "timer": "Zamanlayıcı", "tasks": "Görevler", "habits": "Alışkanlıklar", "notes": "Notlar", "analytics": "Analiz", "settings": "Ayarlar" },
-  "common": { "comingSoon": "Yakında" },
-  "settings": { "language": "Dil", "english": "English", "turkish": "Türkçe", "device": "Bu cihaz" }
+  "app": {
+    "name": "FocusDeck"
+  },
+  "nav": {
+    "timer": "Zamanlayıcı",
+    "tasks": "Görevler",
+    "habits": "Alışkanlıklar",
+    "notes": "Notlar",
+    "analytics": "Analiz",
+    "settings": "Ayarlar"
+  },
+  "common": {
+    "comingSoon": "Yakında"
+  },
+  "settings": {
+    "language": "Dil",
+    "english": "English",
+    "turkish": "Türkçe",
+    "device": "Bu cihaz",
+    "pomodoro": "Pomodoro",
+    "focusMin": "Odak (dk)",
+    "shortMin": "Kısa mola (dk)",
+    "longMin": "Uzun mola (dk)",
+    "longEvery": "Her N seansta uzun mola",
+    "autoBreaks": "Molaları otomatik başlat",
+    "autoFocus": "Odağı otomatik başlat",
+    "dailyGoal": "Günlük odak hedefi (dk)"
+  },
+  "timer": {
+    "phase": {
+      "focus": "Odak",
+      "short": "Kısa mola",
+      "long": "Uzun mola"
+    },
+    "status": {
+      "idle": "Hazır",
+      "running": "Çalışıyor",
+      "paused": "Duraklatıldı"
+    },
+    "start": "Başlat",
+    "pause": "Duraklat",
+    "resume": "Devam",
+    "stop": "Durdur",
+    "skip": "Molayı atla",
+    "labelPlaceholder": "Neyle uğraşıyorsun?",
+    "cycle": "Bu döngüdeki odak seansları",
+    "today": "Bugün",
+    "min": "dk",
+    "sessions": "seans",
+    "goal": "hedef",
+    "notifyFocusDone": "Odak seansı bitti. Mola zamanı.",
+    "notifyBreakDone": "Mola bitti. Odaklanmaya hazır mısın?"
+  }
 }
