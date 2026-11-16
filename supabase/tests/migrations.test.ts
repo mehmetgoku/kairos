@@ -49,6 +49,14 @@ beforeAll(async () => {
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) await db.exec(readFileSync(join(dir, f), "utf8"));
 });
 
+describe("setup.sql", () => {
+  it("is exactly migrations 0001 + 0002 (the paste-in file cannot drift)", () => {
+    const dir = join(here, "..", "migrations");
+    const setup = readFileSync(join(here, "..", "setup.sql"), "utf8");
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) expect(setup).toContain(readFileSync(join(dir, f), "utf8").trim());
+  });
+});
+
 describe("schema", () => {
   it("both migrations apply on a fresh database, and realtime is enabled for changes", async () => {
     const r = await db.query<{ tablename: string }>(`select tablename from pg_publication_tables where pubname='supabase_realtime'`);
