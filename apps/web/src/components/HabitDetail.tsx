@@ -11,6 +11,7 @@ import {
   weekdayBreakdown,
 } from "@focusdeck/core";
 import { Icon } from "./Icon";
+import { confirmDelete } from "../lib/confirm";
 import { type Habit, type LogRow, archiveHabit, deleteHabit, toDef, updateHabit } from "../data/habits";
 import { todayStr } from "../data/tasks";
 import { freqLabel, weekdayName } from "../lib/freq";
@@ -145,7 +146,7 @@ export function HabitDetail({ habit, logs, onEdit, onClose }: { habit: Habit; lo
           </span>
         )}
         <button className="btn" onClick={() => void archiveHabit(habit.id).then(onClose)}>{t("habits.archive")}</button>
-        <button className="btn danger" onClick={() => { if (confirm(t("habits.confirmDelete"))) void deleteHabit(habit.id).then(onClose); }}>{t("habits.delete")}</button>
+        <button className="btn danger" onClick={() => void confirmDelete(t("habits.confirmDelete"), t("habits.delete"), t("common.cancel"), t("common.areYouSure")).then((ok) => { if (ok) void deleteHabit(habit.id).then(onClose); })}>{t("habits.delete")}</button>
       </div>
     </div>
   );

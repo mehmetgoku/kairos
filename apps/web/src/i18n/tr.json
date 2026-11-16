@@ -19,7 +19,9 @@
     }
   },
   "common": {
-    "comingSoon": "Yakında"
+    "comingSoon": "Yakında",
+    "cancel": "Vazgeç",
+    "areYouSure": "Emin misin?"
   },
   "settings": {
     "language": "Dil",

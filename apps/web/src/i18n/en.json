@@ -19,7 +19,9 @@
     }
   },
   "common": {
-    "comingSoon": "Coming soon"
+    "comingSoon": "Coming soon",
+    "cancel": "Cancel",
+    "areYouSure": "Are you sure?"
   },
   "settings": {
     "language": "Language",

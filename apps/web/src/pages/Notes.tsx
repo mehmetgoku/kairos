@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { compareNotes, deriveTitle, foldersOf, markdownToHtml, searchNotes, snippet, tagCounts, toggleTaskItem, type Note } from "@focusdeck/core";
 import { Icon } from "../components/Icon";
+import { confirmDelete } from "../lib/confirm";
 import { addNote, deleteNote, getSession, saveNote, setPinned, useNotes, type NoteDraft } from "../data/notes";
 import { useTasks } from "../data/tasks";
 
@@ -154,7 +155,7 @@ export function Notes() {
                 {tasks.filter((x) => x.status === "todo" || x.id === draft.taskId).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
               </select>
               <button className="btn sm" onClick={() => void setPinned(current.id, !current.pinned)}>{current.pinned ? t("notes.unpin") : t("notes.pin")}</button>
-              <button className="btn sm danger" onClick={() => { if (confirm(t("notes.confirmDelete"))) { pending.current = null; void deleteNote(current.id).then(() => { loadedFor.current = null; setSelected(null); setDraft(null); }); } }}>{t("notes.delete")}</button>
+              <button className="btn sm danger" onClick={() => void confirmDelete(t("notes.confirmDelete"), t("notes.delete"), t("common.cancel"), t("common.areYouSure")).then((ok) => { if (!ok) return; pending.current = null; void deleteNote(current.id).then(() => { loadedFor.current = null; setSelected(null); setDraft(null); }); })}>{t("notes.delete")}</button>
             </div>
             {sessionInfo && <p className="muted small"><Icon name="pomodoro" size={14} className="inline-ic" /> {t("notes.fromSession")}: {sessionInfo}</p>}
             {mode === "edit" ? (

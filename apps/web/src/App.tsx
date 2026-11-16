@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Placeholder } from "./pages/Placeholder";
 import { SyncBadge } from "./components/SyncSettings";
 import { BrandMark, Icon, type IconName } from "./components/Icon";
+import { ConfirmHost } from "./components/ConfirmHost";
 import { UpdatePrompt } from "./components/UpdatePrompt";
 import { Settings } from "./pages/Settings";
 import { Analytics } from "./pages/Analytics";
@@ -39,6 +40,7 @@ export function App() {
         </Routes>
       </main>
       <UpdatePrompt />
+      <ConfirmHost />
     </div>
   );
 }

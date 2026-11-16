@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { addDays, computeStreaks, dayCells, isFlexible, isScheduledDay, monthKey, periodProgress, weekStart } from "@focusdeck/core";
 import { HabitDetail } from "../components/HabitDetail";
 import { Icon } from "../components/Icon";
+import { confirmDelete } from "../lib/confirm";
 import { HabitForm } from "../components/HabitForm";
 import { type Habit, type LogRow, addHabit, bumpLog, clearLog, deleteHabit, setLog, toDef, updateHabit, useHabitLogs, useHabits } from "../data/habits";
 import { todayStr } from "../data/tasks";
@@ -168,7 +169,7 @@ export function Habits() {
                     <span className="habit-name"><span className="habit-icon">{h.icon}</span><span className="task-title">{h.name}</span></span>
                     <span className="row">
                       <button className="btn sm" onClick={() => void updateHabit(h.id, { archived: false })}>{t("habits.restore")}</button>
-                      <button className="btn sm danger" onClick={() => { if (confirm(t("habits.confirmDelete"))) void deleteHabit(h.id); }}>{t("habits.delete")}</button>
+                      <button className="btn sm danger" onClick={() => void confirmDelete(t("habits.confirmDelete"), t("habits.delete"), t("common.cancel"), t("common.areYouSure")).then((ok) => { if (ok) void deleteHabit(h.id); })}>{t("habits.delete")}</button>
                     </span>
                   </div>
                 </li>

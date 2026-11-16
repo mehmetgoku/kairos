@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { eraseLocalData, sync } from "../data/sync/controller";
+import { confirmDelete } from "../lib/confirm";
 import { RequestTimeout, measureConnection } from "../data/sync/supabase";
 
 export function SyncSettings() {
@@ -72,7 +73,7 @@ export function SyncSettings() {
           <p>{t("sync.conflict", { email: s.email ?? "" })}</p>
           <div className="row">
             <button className="btn sm primary" onClick={() => void sync.resolveConflict("merge")}>{t("sync.conflictMerge")}</button>
-            <button className="btn sm danger" onClick={() => { if (confirm(t("sync.conflictEraseConfirm"))) void sync.resolveConflict("erase"); }}>{t("sync.conflictErase")}</button>
+            <button className="btn sm danger" onClick={() => void confirmDelete(t("sync.conflictEraseConfirm"), t("sync.conflictErase"), t("common.cancel"), t("common.areYouSure")).then((ok) => { if (ok) void sync.resolveConflict("erase"); })}>{t("sync.conflictErase")}</button>
             <button className="btn sm" onClick={() => void sync.signOut()}>{t("sync.signOut")}</button>
           </div>
         </div>
@@ -109,7 +110,7 @@ export function SyncSettings() {
 
       <hr className="sep" />
       <p className="muted small">{t("sync.eraseHelp")}</p>
-      <button className="btn sm danger" onClick={() => { if (confirm(t("sync.eraseConfirm"))) void eraseLocalData(); }}>{t("sync.erase")}</button>
+      <button className="btn sm danger" onClick={() => void confirmDelete(t("sync.eraseConfirm"), t("sync.erase"), t("common.cancel"), t("common.areYouSure")).then((ok) => { if (ok) void eraseLocalData(); })}>{t("sync.erase")}</button>
     </div>
   );
 }
