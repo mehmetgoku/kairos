@@ -20,7 +20,7 @@ const BACKOFF = [5_000, 15_000, 60_000, 300_000];
 
 /** Wipes everything on this device (the device id is kept). Nothing is deleted from the server. */
 export async function eraseLocalData(): Promise<void> {
-  const tables = [db.projects, db.tasks, db.sessions, db.notes, db.tags, db.habits, db.habit_logs, db.settings, db.changes, db.fieldClock];
+  const tables = [db.projects, db.tasks, db.sessions, db.notes, db.tags, db.habits, db.habit_logs, db.settings, db.mindmaps, db.mind_nodes, db.changes, db.fieldClock];
   await db.transaction("rw", [...tables, db.meta], async () => {
     await Promise.all(tables.map((t) => t.clear()));
     for (const key of ["timer", "hlc", "syncCursor", "lastSyncedAt"]) await db.meta.delete(key);

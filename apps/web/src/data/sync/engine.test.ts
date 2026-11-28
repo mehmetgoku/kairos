@@ -17,7 +17,7 @@ function device(name: string, startMs = 1_700_000_000_000): Device {
   const db = new FocusDB(`${name}-${Math.random()}`);
   const clock = { t: startMs };
   const repo = new Repo(db, () => ++clock.t);
-  return { db, repo, sync: new SyncEngine(db, repo, server.client()), clock };
+  return { db, repo, sync: new SyncEngine(db, repo, server.client(), () => clock.t), clock };
 }
 
 const visible = async (d: Device, table: "tasks" | "notes" | "habit_logs" | "settings") =>
@@ -232,3 +232,36 @@ describe("robustness", () => {
     expect(await visible(b, "tasks")).toHaveLength(6);
   });
 });
+
+describe("tables the server does not know yet", () => {
+  it("mind map changes wait locally while everything else still syncs, then go once the server knows them", async () => {
+    const a = device("A");
+    const b = device("B");
+    server.unknownTables = new Set(["mindmaps", "mind_nodes"]);
+    const map = await a.repo.create("mindmaps", { title: "Plan" });
+    const task = await a.repo.create("tasks", { title: "Ship", status: "todo" });
+    await a.sync.syncOnce();
+    expect(a.sync.serverMissingTables).toBe(true);
+    await b.sync.syncOnce();
+    expect(await b.db.tasks.get(task.id)).toMatchObject({ title: "Ship" });
+    expect(await b.db.mindmaps.get(map.id)).toBeUndefined();
+    expect(await a.sync.pendingCount()).toBeGreaterThan(0);
+
+    // the migration is run; after the retry window the held changes are pushed
+    server.unknownTables = new Set();
+    a.clock.t += 11 * 60_000;
+    await a.sync.syncOnce();
+    expect(await a.sync.pendingCount()).toBe(0);
+    await b.sync.syncOnce();
+    expect(await b.db.mindmaps.get(map.id)).toMatchObject({ title: "Plan" });
+  });
+
+  it("other push errors still fail the sync", async () => {
+    const a = device("A");
+    await a.repo.create("mind_nodes", { mapId: "m", text: "x" });
+    server.failNextPush = true;
+    await expect(a.sync.syncOnce()).rejects.toThrow("network down");
+    expect(a.sync.serverMissingTables).toBe(false);
+  });
+});
+

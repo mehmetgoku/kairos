@@ -7,6 +7,8 @@ export class FakeServer {
   private held: RemoteChange[] = [];
   failNextPush = false;
   pushCalls = 0;
+  /** Simulates a server whose migration does not know these tables yet (the whole insert fails). */
+  unknownTables = new Set<string>();
 
   /** Returns a transport for one client. */
   client(): SyncTransport {
@@ -17,6 +19,8 @@ export class FakeServer {
           this.failNextPush = false;
           throw new Error("network down");
         }
+        if (changes.some((c) => this.unknownTables.has(c.table)))
+          throw new Error('new row for relation "changes" violates check constraint "changes_table_known"');
         for (const c of changes) {
           if (this.rows.some((r) => r.id === c.id) || this.held.some((r) => r.id === c.id)) continue; // on conflict do nothing
           const { synced: _s, ...rest } = c;

@@ -9,10 +9,11 @@ import { Settings } from "./pages/Settings";
 import { Analytics } from "./pages/Analytics";
 import { Habits } from "./pages/Habits";
 import { Notes } from "./pages/Notes";
+import { MindMapPage, MindMaps } from "./pages/MindMaps";
 import { Tasks } from "./pages/Tasks";
 import { Timer } from "./pages/Timer";
 
-const NAV = ["timer", "tasks", "habits", "notes", "analytics", "settings"] as const;
+const NAV = ["timer", "tasks", "habits", "notes", "maps", "analytics", "settings"] as const;
 
 export function App() {
   const { t } = useTranslation();
@@ -35,6 +36,8 @@ export function App() {
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/habits" element={<Habits />} />
           <Route path="/notes" element={<Notes />} />
+          <Route path="/maps" element={<MindMaps />} />
+          <Route path="/maps/:id" element={<MindMapPage />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>

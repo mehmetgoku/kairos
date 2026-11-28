@@ -40,6 +40,8 @@ export const SYNCED_TABLES = [
   "habits",
   "habit_logs",
   "settings",
+  "mindmaps",
+  "mind_nodes",
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 

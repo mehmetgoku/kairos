@@ -1,7 +1,7 @@
 import { type MetricResult, toCsv } from "@focusdeck/core";
 import { db } from "./db";
 
-function download(name: string, mime: string, content: string) {
+export function download(name: string, mime: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: `${mime};charset=utf-8` }));
   const a = document.createElement("a");
   a.href = url;
@@ -61,9 +61,10 @@ export function exportMetricsCsv(rangeLabel: string, results: (MetricResult & { 
 
 /** Full backup of everything on this device (deleted records excluded). */
 export async function exportAllJson() {
-  const [projects, tasks, sessions, notes, habits, habitLogs, settings] = await Promise.all([
+  const [projects, tasks, sessions, notes, habits, habitLogs, settings, mindmaps, mindNodes] = await Promise.all([
     db.projects.toArray(), db.tasks.toArray(), db.sessions.toArray(), db.notes.toArray(), db.habits.toArray(), db.habit_logs.toArray(), db.settings.toArray(),
+    db.mindmaps.toArray(), db.mind_nodes.toArray(),
   ]);
-  const data = { app: "kairos", version: 1, exportedAt: new Date().toISOString(), projects: live(projects), tasks: live(tasks), sessions: live(sessions), notes: live(notes), habits: live(habits), habitLogs: live(habitLogs), settings: live(settings) };
+  const data = { app: "kairos", version: 1, exportedAt: new Date().toISOString(), projects: live(projects), tasks: live(tasks), sessions: live(sessions), notes: live(notes), habits: live(habits), habitLogs: live(habitLogs), settings: live(settings), mindmaps: live(mindmaps), mindNodes: live(mindNodes) };
   download(`kairos-backup-${stamp()}.json`, "application/json", JSON.stringify(data, null, 2));
 }

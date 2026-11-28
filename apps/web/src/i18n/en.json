@@ -7,6 +7,7 @@
     "tasks": "Tasks",
     "habits": "Habits",
     "notes": "Notes",
+    "maps": "Mind maps",
     "analytics": "Analytics",
     "settings": "Settings",
     "short": {
@@ -14,6 +15,7 @@
       "tasks": "Tasks",
       "habits": "Habits",
       "notes": "Notes",
+      "maps": "Maps",
       "analytics": "Stats",
       "settings": "Settings"
     }
@@ -449,5 +451,117 @@
       "beep": "Three digital beeps"
     },
     "note": "Phones and browsers can only play sound while the app is open. In the Mac app the sound also plays when the window is closed."
+  },
+  "mm": {
+    "canvas": "Mind map canvas",
+    "nodeText": "Node text",
+    "placeholder": "Type an idea…",
+    "untitled": "Untitled",
+    "back": "All mind maps",
+    "undo": "Undo",
+    "redo": "Redo",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to screen",
+    "export": "Export",
+    "exportMd": "Download as Markdown",
+    "copyOutline": "Copy as outline",
+    "copied": "Outline copied",
+    "copyFailed": "Could not copy",
+    "shortcuts": "Keyboard shortcuts",
+    "nodeTools": "Node tools",
+    "addChild": "Child",
+    "addSibling": "Sibling",
+    "edit": "Edit",
+    "color": "Colour",
+    "autoColor": "Branch colour",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "delete": "Delete",
+    "hint": "Select the centre and press Tab to add a branch, or use the buttons below. Drag to move around, pinch or ⌘-scroll to zoom.",
+    "newMap": "New mind map",
+    "titlePlaceholder": "What is this map about?",
+    "create": "Create",
+    "orStartFrom": "or start from",
+    "fromOutline": "Paste a list",
+    "outlinePlaceholder": "Paste or type an indented list:\nTrip\n  Plan\n    Tickets\n  Pack",
+    "outlineHelp": "Each line becomes a node; indentation makes children.",
+    "outlineCount_one": "{{count}} node",
+    "outlineCount_other": "{{count}} nodes",
+    "outlineTooBig": "at most {{max}}",
+    "createFromOutline": "Create map",
+    "search": "Search maps",
+    "empty": "No mind maps yet. Give one a topic above, or start from a template.",
+    "nodeCount_one": "{{count}} node",
+    "nodeCount_other": "{{count}} nodes",
+    "duplicate": "Duplicate",
+    "copySuffix": "(copy)",
+    "deleteMap": "Delete mind map",
+    "deleteConfirm": "Delete \"{{title}}\" and all its nodes?",
+    "notFound": "This mind map does not exist (it may have been deleted on another device).",
+    "keys": {
+      "tab": {
+        "k": "Tab",
+        "d": "Add a child"
+      },
+      "enter": {
+        "k": "Enter",
+        "d": "Add a sibling / finish typing"
+      },
+      "type": {
+        "k": "A–Z",
+        "d": "Start typing into the selected node"
+      },
+      "f2": {
+        "k": "F2 · click again",
+        "d": "Edit the text"
+      },
+      "space": {
+        "k": "Space",
+        "d": "Collapse / expand"
+      },
+      "del": {
+        "k": "Delete",
+        "d": "Delete the node and its branch"
+      },
+      "arrows": {
+        "k": "← ↑ → ↓",
+        "d": "Move the selection"
+      },
+      "drag": {
+        "k": "Drag a node",
+        "d": "Drop on a node (middle: child, edge: before/after)"
+      },
+      "undo": {
+        "k": "⌘Z · ⇧⌘Z",
+        "d": "Undo / redo"
+      },
+      "zoom": {
+        "k": "⌘ + / ⌘ −",
+        "d": "Zoom (or pinch, ⌘-scroll)"
+      },
+      "fit": {
+        "k": "⇧1",
+        "d": "Fit to screen"
+      }
+    },
+    "tpl": {
+      "brainstorm": {
+        "title": "Brainstorm",
+        "outline": "Ideas\n  Problem\n  Wild ideas\n  Quick wins\n  Questions"
+      },
+      "project": {
+        "title": "Project plan",
+        "outline": "Project\n  Goal\n    Why it matters\n    Definition of done\n  Tasks\n    Research\n    Build\n    Launch\n  Timeline\n  Risks\n  People"
+      },
+      "swot": {
+        "title": "SWOT",
+        "outline": "SWOT\n  Strengths\n  Weaknesses\n  Opportunities\n  Threats"
+      },
+      "week": {
+        "title": "Weekly review",
+        "outline": "This week\n  Wins\n  What didn't work\n  Lessons\n  Next week\n    Top 3 priorities\n    Habits to focus on"
+      }
+    }
   }
 }

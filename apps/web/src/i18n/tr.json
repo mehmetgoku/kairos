@@ -7,6 +7,7 @@
     "tasks": "Görevler",
     "habits": "Alışkanlıklar",
     "notes": "Notlar",
+    "maps": "Zihin haritaları",
     "analytics": "Analiz",
     "settings": "Ayarlar",
     "short": {
@@ -14,6 +15,7 @@
       "tasks": "Görev",
       "habits": "Alışkanlık",
       "notes": "Notlar",
+      "maps": "Harita",
       "analytics": "Analiz",
       "settings": "Ayarlar"
     }
@@ -449,5 +451,117 @@
       "beep": "Üç dijital bip"
     },
     "note": "Telefon ve tarayıcılar yalnızca uygulama açıkken ses çalabilir. Mac uygulamasında pencere kapalıyken de çalar."
+  },
+  "mm": {
+    "canvas": "Zihin haritası tuvali",
+    "nodeText": "Düğüm metni",
+    "placeholder": "Bir fikir yaz…",
+    "untitled": "Adsız",
+    "back": "Tüm zihin haritaları",
+    "undo": "Geri al",
+    "redo": "Yinele",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır",
+    "fit": "Ekrana sığdır",
+    "export": "Dışa aktar",
+    "exportMd": "Markdown olarak indir",
+    "copyOutline": "Liste olarak kopyala",
+    "copied": "Liste kopyalandı",
+    "copyFailed": "Kopyalanamadı",
+    "shortcuts": "Klavye kısayolları",
+    "nodeTools": "Düğüm araçları",
+    "addChild": "Alt dal",
+    "addSibling": "Kardeş",
+    "edit": "Düzenle",
+    "color": "Renk",
+    "autoColor": "Dal rengi",
+    "collapse": "Daralt",
+    "expand": "Genişlet",
+    "delete": "Sil",
+    "hint": "Merkezi seçip Tab'a basarak dal ekle ya da alttaki düğmeleri kullan. Sürükleyerek gezin, iki parmakla veya ⌘ + kaydırmayla yakınlaştır.",
+    "newMap": "Yeni zihin haritası",
+    "titlePlaceholder": "Bu harita ne hakkında?",
+    "create": "Oluştur",
+    "orStartFrom": "ya da şablonla başla",
+    "fromOutline": "Liste yapıştır",
+    "outlinePlaceholder": "Girintili bir liste yapıştır veya yaz:\nTatil\n  Plan\n    Biletler\n  Bavul",
+    "outlineHelp": "Her satır bir düğüm olur; girinti alt dal yapar.",
+    "outlineCount_one": "{{count}} düğüm",
+    "outlineCount_other": "{{count}} düğüm",
+    "outlineTooBig": "en fazla {{max}}",
+    "createFromOutline": "Harita oluştur",
+    "search": "Haritalarda ara",
+    "empty": "Henüz zihin haritası yok. Yukarıya bir konu yaz ya da bir şablonla başla.",
+    "nodeCount_one": "{{count}} düğüm",
+    "nodeCount_other": "{{count}} düğüm",
+    "duplicate": "Kopyasını oluştur",
+    "copySuffix": "(kopya)",
+    "deleteMap": "Zihin haritasını sil",
+    "deleteConfirm": "\"{{title}}\" ve tüm düğümleri silinsin mi?",
+    "notFound": "Bu zihin haritası yok (başka bir cihazda silinmiş olabilir).",
+    "keys": {
+      "tab": {
+        "k": "Tab",
+        "d": "Alt dal ekle"
+      },
+      "enter": {
+        "k": "Enter",
+        "d": "Kardeş ekle / yazmayı bitir"
+      },
+      "type": {
+        "k": "A–Z",
+        "d": "Seçili düğüme yazmaya başla"
+      },
+      "f2": {
+        "k": "F2 · tekrar tıkla",
+        "d": "Metni düzenle"
+      },
+      "space": {
+        "k": "Boşluk",
+        "d": "Daralt / genişlet"
+      },
+      "del": {
+        "k": "Delete",
+        "d": "Düğümü ve dalını sil"
+      },
+      "arrows": {
+        "k": "← ↑ → ↓",
+        "d": "Seçimi taşı"
+      },
+      "drag": {
+        "k": "Düğümü sürükle",
+        "d": "Bir düğüme bırak (orta: alt dal, kenar: önüne/arkasına)"
+      },
+      "undo": {
+        "k": "⌘Z · ⇧⌘Z",
+        "d": "Geri al / yinele"
+      },
+      "zoom": {
+        "k": "⌘ + / ⌘ −",
+        "d": "Yakınlaştır (veya iki parmak, ⌘ + kaydırma)"
+      },
+      "fit": {
+        "k": "⇧1",
+        "d": "Ekrana sığdır"
+      }
+    },
+    "tpl": {
+      "brainstorm": {
+        "title": "Beyin fırtınası",
+        "outline": "Fikirler\n  Sorun\n  Çılgın fikirler\n  Hızlı kazanımlar\n  Sorular"
+      },
+      "project": {
+        "title": "Proje planı",
+        "outline": "Proje\n  Hedef\n    Neden önemli\n    Bitti tanımı\n  Görevler\n    Araştırma\n    Geliştirme\n    Yayın\n  Zaman çizelgesi\n  Riskler\n  Kişiler"
+      },
+      "swot": {
+        "title": "SWOT",
+        "outline": "SWOT\n  Güçlü yönler\n  Zayıf yönler\n  Fırsatlar\n  Tehditler"
+      },
+      "week": {
+        "title": "Haftalık değerlendirme",
+        "outline": "Bu hafta\n  Kazanımlar\n  İşe yaramayanlar\n  Dersler\n  Gelecek hafta\n    İlk 3 öncelik\n    Odaklanılacak alışkanlıklar"
+      }
+    }
   }
 }

@@ -12,6 +12,8 @@ export class FocusDB extends Dexie {
   habits!: EntityTable<Row, "id">;
   habit_logs!: EntityTable<Row, "id">;
   settings!: EntityTable<Row, "id">;
+  mindmaps!: EntityTable<Row, "id">;
+  mind_nodes!: EntityTable<Row, "id">;
   changes!: EntityTable<Change, "id">;
   fieldClock!: EntityTable<{ key: string; hlc: string }, "key">;
   meta!: EntityTable<{ key: string; value: unknown }, "key">;
@@ -46,6 +48,13 @@ export class FocusDB extends Dexie {
         });
         await tx.table("fieldClock").bulkPut([...best].map(([key, hlc]) => ({ key, hlc })));
       });
+    // v4: mind maps (a map row plus one row per node; layout is computed, positions are not stored)
+    // Older app versions skipped (rejected) remote changes for tables they did not know yet, but still
+    // moved their pull cursor past them, so the first run with the new tables pulls everything again.
+    // Re-applying is safe: changes are deduped by id and merged by HLC.
+    this.version(4)
+      .stores({ mindmaps: "id, updatedAt, deletedAt", mind_nodes: "id, mapId, parentId, updatedAt, deletedAt" })
+      .upgrade((tx) => tx.table("meta").delete("syncCursor"));
   }
 }
 

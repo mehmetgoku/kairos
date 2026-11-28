@@ -50,7 +50,7 @@ beforeAll(async () => {
 });
 
 describe("setup.sql", () => {
-  it("is exactly migrations 0001 + 0002 (the paste-in file cannot drift)", () => {
+  it("is exactly migrations 0001 + 0002 + 0003 (the paste-in file cannot drift)", () => {
     const dir = join(here, "..", "migrations");
     const setup = readFileSync(join(here, "..", "setup.sql"), "utf8");
     for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) expect(setup).toContain(readFileSync(join(dir, f), "utf8").trim());
@@ -131,6 +131,13 @@ describe("row level security", () => {
 });
 
 describe("input constraints", () => {
+  it("accepts the mind map tables (0003) and snapshots them", async () => {
+    await put(A, { table: "mind_nodes", rec: "n1", field: "text", value: "Idea", hlc: hlc(1) });
+    await put(A, { table: "mindmaps", rec: "m1", field: "title", value: "Plan", hlc: hlc(1) });
+    expect((await record(A, "n1", "mind_nodes"))!.data).toEqual({ text: "Idea" });
+    expect((await record(A, "m1", "mindmaps"))!.data).toEqual({ title: "Plan" });
+  });
+
   it("rejects unknown tables, unsafe field names and malformed clocks", async () => {
     await expect(put(A, { table: "users", rec: "x", field: "title", value: 1, hlc: hlc(1) })).rejects.toThrow(/changes_table_known/);
     await expect(put(A, { rec: "x", field: "__proto__", value: 1, hlc: hlc(1) })).rejects.toThrow(/changes_field_safe/);

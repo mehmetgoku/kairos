@@ -12,6 +12,17 @@ const P: Record<string, ReactElement> = {
   notes: <><rect x="5" y="3.5" width="14" height="17" rx="3.5" /><path d="M9 9h6M9 13h6M9 17h3.5" /></>,
   analytics: <><path d="M6 19.5v-6M12 19.5v-14M18 19.5v-9" /></>,
   settings: <><path d="M4 7h8M16 7h4M4 17h4M12 17h8" /><circle cx="14" cy="7" r="2.2" /><circle cx="10" cy="17" r="2.2" /></>,
+  maps: <><rect x="8.5" y="9.8" width="7" height="4.4" rx="2.2" /><path d="M15.5 12c1.6 0 1.6-5 3.4-5M15.5 12c1.6 0 1.6 5 3.4 5M8.5 12c-1.6 0-1.6-5-3.4-5M8.5 12c-1.6 0-1.6 5-3.4 5" /></>,
+  // canvas
+  undo: <><path d="M9 7.5 5 11.5l4 4" /><path d="M5.5 11.5h8.5a4.5 4.5 0 0 1 0 9h-2" /></>,
+  redo: <><path d="m15 7.5 4 4-4 4" /><path d="M18.5 11.5H10a4.5 4.5 0 0 0 0 9h2" /></>,
+  fit: <><path d="M4.5 9V6.5a2 2 0 0 1 2-2H9M15 4.5h2.5a2 2 0 0 1 2 2V9M19.5 15v2.5a2 2 0 0 1-2 2H15M9 19.5H6.5a2 2 0 0 1-2-2V15" /><rect x="9" y="9" width="6" height="6" rx="1.5" /></>,
+  palette: <><path d="M12 4a8 8 0 0 0 0 16c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.7 0-.9.7-1.6 1.7-1.6h2.1A3.4 3.4 0 0 0 20 10.6C20 6.9 16.4 4 12 4z" /><circle cx="8" cy="11" r="1" /><circle cx="11" cy="7.8" r="1" /><circle cx="15.2" cy="8.4" r="1" /></>,
+  addChild: <><rect x="3.5" y="9" width="7" height="6" rx="2" /><path d="M10.5 12h3" /><path d="M17.5 9v6M14.5 12h6" /></>,
+  addSibling: <><rect x="6.5" y="3.5" width="11" height="6" rx="2" /><path d="M12 13.5v7M8.5 17h7" /></>,
+  collapse: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12h7" /></>,
+  expand: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12h7M12 8.5v7" /></>,
+  copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" /><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" /></>,
   // actions
   play: <path d="M8.5 6v12a.7.7 0 0 0 1.1.6l9-6a.7.7 0 0 0 0-1.2l-9-6A.7.7 0 0 0 8.5 6z" />,
   pause: <path d="M9 6.5v11M15 6.5v11" />,
