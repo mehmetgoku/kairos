@@ -75,7 +75,8 @@
     "sessionNoteSkip": "Atla",
     "editDuration": "Süreyi değiştirmek için tıkla",
     "editLocked": "Süreyi değiştirmek için zamanlayıcıyı durdur",
-    "editRange": "{{min}}–{{max}} dakika. Kaydetmek için Enter"
+    "editRange": "{{min}}–{{max}} dakika. Kaydetmek için Enter",
+    "labelRow": "Etiket"
   },
   "tasks": {
     "newPlaceholder": "Görev ekle…",

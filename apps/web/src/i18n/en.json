@@ -75,7 +75,8 @@
     "sessionNoteSkip": "Skip",
     "editDuration": "Click to change the length",
     "editLocked": "Stop the timer to change its length",
-    "editRange": "{{min}}–{{max}} minutes. Enter to save"
+    "editRange": "{{min}}–{{max}} minutes. Enter to save",
+    "labelRow": "Label"
   },
   "tasks": {
     "newPlaceholder": "Add a task…",

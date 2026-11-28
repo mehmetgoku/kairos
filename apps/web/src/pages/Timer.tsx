@@ -13,9 +13,11 @@ import { DURATION_LIMITS, PHASE_DURATION_KEY, phaseMinutes } from "../lib/durati
 
 const PHASES: Phase[] = ["focus", "short", "long"];
 const tzOffsetMin = () => -new Date().getTimezoneOffset();
+const RING_R = 154;
+const RING_C = 2 * Math.PI * RING_R;
 
 export function Timer() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const snap = useSyncExternalStore(timer.subscribe, timer.getSnapshot);
   const { state, cfg, ready, lastSession } = snap;
   const [sessionNote, setSessionNote] = useState("");
@@ -56,12 +58,14 @@ export function Timer() {
   const progress = cycleProgress(state, cfg);
   const goalSec = cfg.dailyGoalMin * 60;
   const pct = Math.min(100, Math.round(((today?.sec ?? 0) / goalSec) * 100));
-  const ring = 1 - left / state.plannedSec;
+  // the arc shows the time that is LEFT and shrinks as it runs (like the iPhone timer)
+  const remaining = idle ? 1 : Math.max(0, Math.min(1, left / state.plannedSec));
+  const endsAt = new Intl.DateTimeFormat(i18n.language, { timeStyle: "short" }).format(new Date(snap.now + left * 1000));
 
   if (!ready) return null;
 
   return (
-    <section className="timer">
+    <section className={`timer ios phase-${state.phase}`}>
       <div className="tabs" role="tablist">
         {PHASES.map((p) => (
           <button
@@ -77,7 +81,11 @@ export function Timer() {
         ))}
       </div>
 
-      <div className={`dial phase-${state.phase}`} style={{ ["--p" as string]: `${ring * 360}deg` }}>
+      <div className={clock.length > 5 ? "dial wide" : "dial"}>
+        <svg className="ring" viewBox="0 0 320 320" aria-hidden="true">
+          <circle className="ring-track" cx="160" cy="160" r={RING_R} />
+          <circle className="ring-arc" cx="160" cy="160" r={RING_R} strokeDasharray={`${remaining * RING_C} ${RING_C}`} />
+        </svg>
         <div className="dial-inner">
           <ClockEditor
             clock={clock}
@@ -87,50 +95,61 @@ export function Timer() {
             editable={idle}
             onCommit={(m) => void timer.applyConfig({ ...cfg, [PHASE_DURATION_KEY[state.phase]]: m })}
           />
-          <div className="muted">{t(`timer.status.${state.status}`)}</div>
+          <div className="dial-sub">
+            {running ? (
+              <><Icon name="bell" size={16} />{endsAt}</>
+            ) : state.status === "paused" ? (
+              t("timer.status.paused")
+            ) : (
+              t(`timer.phase.${state.phase}`)
+            )}
+          </div>
         </div>
       </div>
 
-      <select
-        className="label-input"
-        aria-label={t("timer.task")}
-        value={state.taskId ?? ""}
-        disabled={state.phase !== "focus" || !idle}
-        onChange={(e) => {
-          const task = tasks.find((x) => x.id === e.target.value);
-          void timer.setTask(task?.id ?? null, task?.title ?? null);
-        }}
-      >
-        <option value="">{t("timer.freeLabel")}</option>
-        {state.taskId && !tasks.some((x) => x.id === state.taskId) && <option value={state.taskId}>{state.label}</option>}
-        {tasks.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
-      </select>
-      {!state.taskId && (
-        <input
-          className="label-input"
-          placeholder={t("timer.labelPlaceholder")}
-          value={label}
-          maxLength={120}
-          onChange={(e) => setLabel(e.target.value)}
-          onBlur={() => void timer.setLabel(label.trim() || null)}
-          disabled={state.phase !== "focus"}
-        />
-      )}
+      <div className="ios-buttons">
+        <button className="round" disabled={idle} onClick={() => void timer.end()}>
+          {state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
+        </button>
+        {idle && <button className="round tint" onClick={() => void timer.start(label.trim() || null)}>{t("timer.start")}</button>}
+        {running && <button className="round tint" onClick={() => void timer.pause()}>{t("timer.pause")}</button>}
+        {state.status === "paused" && <button className="round tint" onClick={() => void timer.resume()}>{t("timer.resume")}</button>}
+      </div>
 
-      <div className="controls">
-        {idle && (
-          <button className="btn primary" onClick={() => void timer.start(label.trim() || null)}>
-            <Icon name="play" size={19} />{t("timer.start")}
-          </button>
-        )}
-        {running && <button className="btn" onClick={() => void timer.pause()}><Icon name="pause" size={19} />{t("timer.pause")}</button>}
-        {state.status === "paused" && (
-          <button className="btn primary" onClick={() => void timer.resume()}><Icon name="play" size={19} />{t("timer.resume")}</button>
-        )}
-        {!idle && (
-          <button className="btn" onClick={() => void timer.end()}>
-            <Icon name={state.phase === "focus" ? "stop" : "skip"} size={18} />{state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
-          </button>
+      <div className="group">
+        <label className="g-row">
+          <span className="g-l">{t("timer.task")}</span>
+          <span className="g-v">
+            <select
+              className="g-select"
+              aria-label={t("timer.task")}
+              value={state.taskId ?? ""}
+              disabled={state.phase !== "focus" || !idle}
+              onChange={(e) => {
+                const task = tasks.find((x) => x.id === e.target.value);
+                void timer.setTask(task?.id ?? null, task?.title ?? null);
+              }}
+            >
+              <option value="">{t("timer.freeLabel")}</option>
+              {state.taskId && !tasks.some((x) => x.id === state.taskId) && <option value={state.taskId}>{state.label}</option>}
+              {tasks.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+            </select>
+            <Icon name="chevronRight" size={16} />
+          </span>
+        </label>
+        {!state.taskId && (
+          <label className="g-row">
+            <span className="g-l">{t("timer.labelRow")}</span>
+            <input
+              className="g-input"
+              placeholder={t("timer.labelPlaceholder")}
+              value={label}
+              maxLength={120}
+              onChange={(e) => setLabel(e.target.value)}
+              onBlur={() => void timer.setLabel(label.trim() || null)}
+              disabled={state.phase !== "focus"}
+            />
+          </label>
         )}
       </div>
 
