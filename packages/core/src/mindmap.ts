@@ -24,6 +24,9 @@ export interface MindNode {
   /** Text style; null/absent uses the default for the node's level. */
   fontFamily?: FontId | null;
   fontSize?: number | null;
+  /** Root only: where the centre of the map sits on the board (default 0,0). Moving it moves the tree. */
+  x?: number | null;
+  y?: number | null;
 }
 
 export interface Size {
@@ -153,13 +156,19 @@ export function pathTo(nodes: readonly MindNode[], id: string): string[] {
   return out;
 }
 
-export function layoutMindMap(nodes: readonly MindNode[], sizes: ReadonlyMap<string, Size>, opt: LayoutOptions = DEFAULT_LAYOUT): Layout {
+export function layoutMindMap(
+  nodes: readonly MindNode[],
+  sizes: ReadonlyMap<string, Size>,
+  opt: LayoutOptions = DEFAULT_LAYOUT,
+  /** Shifts the whole tree (e.g. while it is being dragged), on top of the root's stored position. */
+  shift: { dx: number; dy: number } = { dx: 0, dy: 0 },
+): Layout {
   const placed = new Map<string, Placed>();
   const edges: Edge[] = [];
   const hidden = new Set<string>();
   const root = findRoot(nodes);
-  const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-  if (!root) return { placed, edges, hidden, rootId: null, bounds };
+  const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  if (!root) return { placed, edges, hidden, rootId: null, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 } };
   const kids = childrenMap(nodes);
   const size = (id: string) => sizes.get(id) ?? opt.defaultSize;
 
@@ -199,7 +208,9 @@ export function layoutMindMap(nodes: readonly MindNode[], sizes: ReadonlyMap<str
   };
 
   const rs = size(root.id);
-  placed.set(root.id, { id: root.id, x: 0, y: 0, w: rs.w, h: rs.h, depth: 0, dir: 0, color: root.color ?? "orange", childCount: (kids.get(root.id) ?? []).length });
+  const ox = (Number.isFinite(root.x) ? root.x! : 0) + shift.dx;
+  const oy = (Number.isFinite(root.y) ? root.y! : 0) + shift.dy;
+  placed.set(root.id, { id: root.id, x: ox, y: oy, w: rs.w, h: rs.h, depth: 0, dir: 0, color: root.color ?? "orange", childCount: (kids.get(root.id) ?? []).length });
 
   const main = root.collapsed ? [] : (kids.get(root.id) ?? []);
   if (root.collapsed) hide(root);
@@ -221,12 +232,12 @@ export function layoutMindMap(nodes: readonly MindNode[], sizes: ReadonlyMap<str
     const list = sides[s].sort(byOrder);
     const dir = s === "right" ? 1 : -1;
     const total = list.reduce((sum, c) => sum + height(c), 0) + opt.branchGap * Math.max(0, list.length - 1);
-    let top = -total / 2;
+    let top = oy - total / 2;
     for (const c of list) {
       const ch = height(c);
       const cs = size(c.id);
       const color = branchColor.get(c.id)!;
-      place(c, dir * (rs.w / 2 + opt.hGap * 1.3 + cs.w / 2), top + ch / 2, 1, dir, color);
+      place(c, ox + dir * (rs.w / 2 + opt.hGap * 1.3 + cs.w / 2), top + ch / 2, 1, dir, color);
       edges.push({ from: root.id, to: c.id, color });
       top += ch + opt.branchGap;
     }

@@ -22,6 +22,7 @@ const P: Record<string, ReactElement> = {
   addSibling: <><rect x="6.5" y="3.5" width="11" height="6" rx="2" /><path d="M12 13.5v7M8.5 17h7" /></>,
   collapse: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12h7" /></>,
   expand: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12h7M12 8.5v7" /></>,
+  hand: <path d="M8 13V6.8a1.4 1.4 0 0 1 2.8 0V12M10.8 11V5.4a1.4 1.4 0 0 1 2.8 0V11M13.6 11V6.4a1.4 1.4 0 0 1 2.8 0V12M16.4 12V8.8a1.4 1.4 0 0 1 2.8 0v4.7c0 3.8-2.6 6.5-6.3 6.5h-.6c-2.2 0-3.6-.9-4.8-2.6L5 13.8a1.4 1.4 0 0 1 2.2-1.7L8 13" />,
   cursor: <path d="M6 4.5 18 11l-5.3 1.6L10.3 18z" />,
   sticky: <><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4h11A1.5 1.5 0 0 1 19 5.5V14l-6 6H6.5A1.5 1.5 0 0 1 5 18.5z" /><path d="M19 14h-4.5a1.5 1.5 0 0 0-1.5 1.5V20" /></>,
   square: <rect x="4.5" y="6" width="15" height="12" rx="1.2" />,

@@ -777,3 +777,12 @@ dialog.confirm::backdrop { background: rgba(2, 6, 23, 0.6); backdrop-filter: blu
   .mm-fontmenu { width: 240px; }
   .hide-xs { display: none; }
 }
+
+/* ---------- multi-selection ---------- */
+.mm-canvas { cursor: default; }
+.mm-canvas:active { cursor: default; }
+.mm-canvas.panning, .mm-canvas.panning * { cursor: grab !important; }
+.mm-canvas.panning:active, .mm-canvas.panning:active * { cursor: grabbing !important; }
+.mm-marquee { position: absolute; z-index: 5; pointer-events: none; border: 1.5px solid var(--accent-2); background: rgba(249, 115, 22, 0.1); border-radius: 4px; }
+.mm-count { align-self: center; padding: 0 10px 0 8px; font-size: 0.82rem; font-weight: 650; color: var(--accent-2); white-space: nowrap; }
+.mm-node.root { cursor: move; }

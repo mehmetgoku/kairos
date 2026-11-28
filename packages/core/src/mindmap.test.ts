@@ -102,6 +102,18 @@ describe("layout", () => {
     expect(l.placed.get("a2")!.color).toBe("pink");
   });
 
+  it("the tree sits where its root was moved to, and can be shifted while dragging", () => {
+    const moved = MAP.map((x) => (x.id === "root" ? { ...x, x: 500, y: -200 } : x));
+    const base = layoutMindMap(MAP, sizes);
+    const l = layoutMindMap(moved, sizes);
+    expect(l.placed.get("root")).toMatchObject({ x: 500, y: -200 });
+    expect(l.placed.get("a1")!.x - base.placed.get("a1")!.x).toBeCloseTo(500);
+    expect(l.placed.get("a1")!.y - base.placed.get("a1")!.y).toBeCloseTo(-200);
+    expect(l.bounds.minX - base.bounds.minX).toBeCloseTo(500);
+    expect(layoutMindMap(moved, sizes, undefined, { dx: 10, dy: 5 }).placed.get("root")).toMatchObject({ x: 510, y: -195 });
+    expect(sideOf(l, "b")).toBe("left");
+  });
+
   it("an empty map has no layout", () => {
     expect(layoutMindMap([], new Map()).rootId).toBeNull();
   });

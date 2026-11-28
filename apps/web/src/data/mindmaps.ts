@@ -19,6 +19,8 @@ export function toMindNode(r: Record<string, unknown>): MindNode {
     collapsed: Boolean(r.collapsed),
     fontFamily: parseFont(r.fontFamily),
     fontSize: parseFontSize(r.fontSize),
+    x: typeof r.x === "number" && Number.isFinite(r.x) ? r.x : null,
+    y: typeof r.y === "number" && Number.isFinite(r.y) ? r.y : null,
   };
 }
 
@@ -147,6 +149,8 @@ export async function duplicateMap(mapId: string, suffix: string): Promise<strin
     if (n.collapsed) extra.collapsed = true;
     if (n.fontFamily) extra.fontFamily = n.fontFamily;
     if (n.fontSize) extra.fontSize = n.fontSize;
+    if (n.x != null) extra.x = n.x;
+    if (n.y != null) extra.y = n.y;
     if (Object.keys(extra).length) await patchNode(ids.get(n.id)!, extra);
   }
   // shapes first so arrows can point at the copies

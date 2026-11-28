@@ -478,7 +478,7 @@
     "collapse": "Collapse",
     "expand": "Expand",
     "delete": "Delete",
-    "hint": "Select the centre and press Tab to add a branch, or use the buttons below. Drag to move around, pinch or ⌘-scroll to zoom.",
+    "hint": "Select the centre and press Tab to add a branch, or pick a shape on the left. Drag on empty space to select several; scroll, Space+drag or the hand tool moves the board.",
     "newMap": "New mind map",
     "titlePlaceholder": "What is this map about?",
     "create": "Create",
@@ -518,7 +518,7 @@
       },
       "space": {
         "k": "Space",
-        "d": "Collapse / expand"
+        "d": "Tap: collapse / expand · hold and drag: move the board"
       },
       "del": {
         "k": "Delete",
@@ -551,6 +551,18 @@
       "connect": {
         "k": "● on a shape",
         "d": "Drag the dots (or the Arrow button) to another item to connect them"
+      },
+      "multi": {
+        "k": "Drag on empty · ⇧/⌘-click",
+        "d": "Select several (on a phone: press and hold, then drag); drag any of them to move all"
+      },
+      "selectAll": {
+        "k": "⌘A",
+        "d": "Select everything"
+      },
+      "pan": {
+        "k": "Scroll · Space+drag · ✋",
+        "d": "Move around the board"
       }
     },
     "tpl": {
@@ -582,7 +594,8 @@
       "ellipse": "Circle",
       "diamond": "Diamond",
       "text": "Text",
-      "link": "Arrow"
+      "link": "Arrow",
+      "hand": "Hand (move the board)"
     },
     "placeHint": "Click anywhere on the board to place a {{shape}}. Esc cancels.",
     "linkStart": "Press on a shape or node and drag to another one (or click one, then the other).",
@@ -607,6 +620,9 @@
     "stickyPlaceholder": "Write a note…",
     "shapePlaceholder": "Type…",
     "labelPlaceholder": "Label",
-    "boardNotes": "Notes on the board"
+    "boardNotes": "Notes on the board",
+    "selectionTools": "Selection tools",
+    "selectedCount_one": "{{count}} selected",
+    "selectedCount_other": "{{count}} selected"
   }
 }

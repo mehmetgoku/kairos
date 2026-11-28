@@ -478,7 +478,7 @@
     "collapse": "Daralt",
     "expand": "Genişlet",
     "delete": "Sil",
-    "hint": "Merkezi seçip Tab'a basarak dal ekle ya da alttaki düğmeleri kullan. Sürükleyerek gezin, iki parmakla veya ⌘ + kaydırmayla yakınlaştır.",
+    "hint": "Merkezi seçip Tab'a basarak dal ekle ya da soldan bir şekil seç. Boş alanda sürükleyerek birden çok öğe seç; tahtayı kaydırma, Boşluk+sürükle veya el aracıyla gezdir.",
     "newMap": "Yeni zihin haritası",
     "titlePlaceholder": "Bu harita ne hakkında?",
     "create": "Oluştur",
@@ -518,7 +518,7 @@
       },
       "space": {
         "k": "Boşluk",
-        "d": "Daralt / genişlet"
+        "d": "Dokun: daralt / genişlet · basılı tut ve sürükle: tahtayı gezdir"
       },
       "del": {
         "k": "Delete",
@@ -551,6 +551,18 @@
       "connect": {
         "k": "Şekildeki ●",
         "d": "Noktaları (ya da Ok düğmesini) başka bir öğeye sürükleyerek bağla"
+      },
+      "multi": {
+        "k": "Boşlukta sürükle · ⇧/⌘-tık",
+        "d": "Birden çok seç (telefonda: basılı tut, sonra sürükle); birini sürükleyince hepsi taşınır"
+      },
+      "selectAll": {
+        "k": "⌘A",
+        "d": "Hepsini seç"
+      },
+      "pan": {
+        "k": "Kaydır · Boşluk+sürükle · ✋",
+        "d": "Tahtada gezin"
       }
     },
     "tpl": {
@@ -582,7 +594,8 @@
       "ellipse": "Daire",
       "diamond": "Eşkenar dörtgen",
       "text": "Metin",
-      "link": "Ok"
+      "link": "Ok",
+      "hand": "El (tahtayı gezdir)"
     },
     "placeHint": "{{shape}} eklemek için tahtada bir yere tıkla. Esc ile vazgeç.",
     "linkStart": "Bir şeklin veya düğümün üzerine basıp diğerine sürükle (ya da önce birine, sonra diğerine tıkla).",
@@ -607,6 +620,9 @@
     "stickyPlaceholder": "Not yaz…",
     "shapePlaceholder": "Yaz…",
     "labelPlaceholder": "Etiket",
-    "boardNotes": "Tahtadaki notlar"
+    "boardNotes": "Tahtadaki notlar",
+    "selectionTools": "Seçim araçları",
+    "selectedCount_one": "{{count}} seçili",
+    "selectedCount_other": "{{count}} seçili"
   }
 }
