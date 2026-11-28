@@ -595,7 +595,8 @@
       "diamond": "Diamond",
       "text": "Text",
       "link": "Arrow",
-      "hand": "Hand (move the board)"
+      "hand": "Hand (move the board)",
+      "topic": "Mind map topic (centre)"
     },
     "placeHint": "Click anywhere on the board to place a {{shape}}. Esc cancels.",
     "linkStart": "Press on a shape or node and drag to another one (or click one, then the other).",
@@ -623,6 +624,11 @@
     "boardNotes": "Notes on the board",
     "selectionTools": "Selection tools",
     "selectedCount_one": "{{count}} selected",
-    "selectedCount_other": "{{count}} selected"
+    "selectedCount_other": "{{count}} selected",
+    "blankBoard": "Blank board",
+    "newBoard": "New board",
+    "blankBoardHint": "An empty canvas without a centre topic",
+    "rename": "Rename",
+    "boardHint": "A blank board. Pick a sticky note or shape on the left and click to place it, or press Tab to start a mind map in the middle."
   }
 }

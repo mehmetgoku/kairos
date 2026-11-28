@@ -90,6 +90,12 @@ export async function createNode(mapId: string, parentId: string | null, order: 
 }
 
 /** A new map with its root node, optionally filled from an outline (a template or pasted list). */
+/** A blank board: no centre topic, just an empty canvas for shapes, notes and arrows. */
+export async function createBoard(title: string): Promise<string> {
+  const map = await repo.create("mindmaps", { title: title.trim().slice(0, MAX_NODE_TEXT) });
+  return map.id;
+}
+
 export async function createMap(title: string, outline: OutlineItem[] = []): Promise<string> {
   const clean = title.trim().slice(0, MAX_NODE_TEXT);
   const map = await repo.create("mindmaps", { title: clean });

@@ -595,7 +595,8 @@
       "diamond": "Eşkenar dörtgen",
       "text": "Metin",
       "link": "Ok",
-      "hand": "El (tahtayı gezdir)"
+      "hand": "El (tahtayı gezdir)",
+      "topic": "Zihin haritası merkezi"
     },
     "placeHint": "{{shape}} eklemek için tahtada bir yere tıkla. Esc ile vazgeç.",
     "linkStart": "Bir şeklin veya düğümün üzerine basıp diğerine sürükle (ya da önce birine, sonra diğerine tıkla).",
@@ -623,6 +624,11 @@
     "boardNotes": "Tahtadaki notlar",
     "selectionTools": "Seçim araçları",
     "selectedCount_one": "{{count}} seçili",
-    "selectedCount_other": "{{count}} seçili"
+    "selectedCount_other": "{{count}} seçili",
+    "blankBoard": "Boş tahta",
+    "newBoard": "Yeni tahta",
+    "blankBoardHint": "Merkez konusu olmayan bomboş bir tuval",
+    "rename": "Yeniden adlandır",
+    "boardHint": "Boş bir tahta. Soldan yapışkan not veya şekil seçip tıklayarak yerleştir ya da ortada zihin haritası başlatmak için Tab'a bas."
   }
 }

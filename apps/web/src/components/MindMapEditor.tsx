@@ -66,10 +66,11 @@ export const FONT_CSS: Record<FontId, string> = {
 };
 const LINK_DEFAULT = "#94a3b8";
 
-type Tool = "select" | "hand" | ShapeKind | "link";
+type Tool = "select" | "hand" | "topic" | ShapeKind | "link";
 const TOOLS: { tool: Tool; icon: IconName }[] = [
   { tool: "select", icon: "cursor" },
   { tool: "hand", icon: "hand" },
+  { tool: "topic", icon: "maps" },
   { tool: "sticky", icon: "sticky" },
   { tool: "rect", icon: "square" },
   { tool: "round", icon: "roundSquare" },
@@ -263,7 +264,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
 
   // ---------- view helpers ----------
   const contentBounds = () => {
-    const b = { ...layout.bounds };
+    const b = layout.rootId ? { ...layout.bounds } : { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     for (const s of shapes) {
       b.minX = Math.min(b.minX, s.x - s.w / 2);
       b.maxX = Math.max(b.maxX, s.x + s.w / 2);
@@ -274,10 +275,15 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   };
   const fit = () => {
     const el = canvasRef.current;
-    if (!el || !layout.rootId) return;
+    if (!el) return;
+    const left = 64, top = 56; // room for the tool bar on the left and the header on top
+    if (!layout.rootId && !shapes.length) {
+      // an empty board: put the origin in the middle at 100%
+      setView({ k: 1, x: left + (el.clientWidth - left) / 2, y: top + (el.clientHeight - top) / 2 });
+      return;
+    }
     const { minX, minY, maxX, maxY } = contentBounds();
     const pad = 28; // screen pixels around the content
-    const left = 64, top = 56; // room for the tool bar on the left and the header on top
     const w = el.clientWidth - left, h = el.clientHeight - top;
     const k = clampK(Math.min((w - pad * 2) / Math.max(1, maxX - minX), (h - pad * 2) / Math.max(1, maxY - minY), 1.25));
     setView({ k, x: left + w / 2 - k * ((minX + maxX) / 2), y: top + h / 2 - k * ((minY + maxY) / 2) });
@@ -285,10 +291,10 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   const fitRef = useRef(fit);
   fitRef.current = fit;
   useLayoutEffect(() => {
-    if (fitted.current || !layout.rootId || nodes.some((n) => !layout.hidden.has(n.id) && !sizes.has(n.id))) return;
+    if (fitted.current || nodes.some((n) => !layout.hidden.has(n.id) && !sizes.has(n.id)) || shapes.some((x) => !sizes.has(x.id))) return;
     fitted.current = true;
     fitRef.current();
-  }, [layout, nodes, sizes]);
+  }, [layout, nodes, sizes, shapes]);
 
   const zoomAt = useCallback((factor: number, px?: number, py?: number) => {
     const el = canvasRef.current;
@@ -315,6 +321,26 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   }, [selected, layout, sizes]);
 
   // ---------- history ----------
+  /** Starts a mind map tree on a board that has none: a centre topic at the given point. */
+  const addTopic = (at: { x: number; y: number }) => {
+    if (layout.rootId) return;
+    const id = uuidv7();
+    const x = Math.round(at.x), y = Math.round(at.y);
+    setGhosts((gs) => [...gs, { id, mapId, parentId: null, text: "", color: null, side: null, order: 1, collapsed: false, x, y }]);
+    const write = createNode(mapId, null, 1, "", null, null, id).then(() => patchNode(id, { x, y }));
+    writes.current.set(id, write);
+    void write.finally(() => writes.current.delete(id));
+    record({ undo: [{ id, fields: { deletedAt: Date.now() } }], redo: [{ id, fields: { deletedAt: null } }] });
+    fresh.current = id;
+    setMenu(null);
+    setSelected(id);
+    setEditing({ id, text: "", selectAll: false });
+  };
+  const viewCentre = () => {
+    const el = canvasRef.current;
+    return el ? toMap(el.clientWidth / 2, el.clientHeight / 2) : { x: 0, y: 0 };
+  };
+
   const settled = async (id: string) => {
     await writes.current.get(id)?.catch(() => undefined);
   };
@@ -480,10 +506,10 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     spawn(pid, orderBetween(list[i]?.order, list[i + 1]?.order), side);
   };
 
-  /** Deletes nodes (with their branches), shapes and arrows; arrows attached to deleted things go too.
-   *  The centre of the map is never deleted. */
+  /** Deletes nodes (with their branches), shapes and arrows; arrows attached to deleted things go too. */
   const removeMany = async (targets: string[]) => {
-    const list = targets.filter((id) => id !== layout.rootId && exists(id));
+    // the centre alone is only deleted once its branches are gone (Select all + Delete clears everything)
+    const list = targets.filter((id) => exists(id) && !(targets.length === 1 && id === layout.rootId && hasKids(id)));
     if (!list.length) return;
     let next: string | null = null;
     if (list.length === 1 && byId.has(list[0]!)) {
@@ -717,7 +743,8 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       switch (e.key) {
         case "Tab":
           e.preventDefault();
-          void addChild(sel ?? layout.rootId!);
+          if (sel ?? layout.rootId) void addChild((sel ?? layout.rootId)!);
+          else addTopic(viewCentre());
           return;
         case "Enter":
           e.preventDefault();
@@ -921,6 +948,12 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       } else {
         g.pan = { sx: p.x, sy: p.y, vx: viewRef.current.x, vy: viewRef.current.y, moved: false };
       }
+      return;
+    }
+    if (tool === "topic") {
+      e.preventDefault();
+      addTopic(mp);
+      setTool("select");
       return;
     }
     if (tool !== "select") {
@@ -1152,9 +1185,19 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     if (editing && !byId.has(editing.id) && !itemById.has(editing.id)) setEditing(null);
   }, [byId, itemById, selection, editing]);
 
+  const [renaming, setRenaming] = useState<string | null>(null);
+  /** Renames the map; with a centre topic, its text is the title, so it changes too. */
+  const commitRename = () => {
+    const name = (renaming ?? "").trim();
+    setRenaming(null);
+    if (!name || name === title) return;
+    if (root) void change(root.id, { text: name.slice(0, MAX_NODE_TEXT) });
+    void setMapTitle(mapId, name);
+  };
+
   const markdown = () => {
     const notes = shapes.filter((s) => s.text.trim()).map((s) => `- ${s.text.replace(/\s*\n\s*/g, " ").trim()}`);
-    return mindMapToMarkdown(nodes) + (notes.length ? `\n## ${t("mm.boardNotes")}\n\n${notes.join("\n")}\n` : "");
+    return (root ? mindMapToMarkdown(nodes) : `# ${title}\n`) + (notes.length ? `\n## ${t("mm.boardNotes")}\n\n${notes.join("\n")}\n` : "");
   };
   const exportMd = () => {
     download(`${(title || "mind-map").replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "mind-map"}.md`, "text/markdown", markdown());
@@ -1409,7 +1452,28 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
 
       <header className="mm-ui mm-top">
         <Link to="/maps" className="mm-icon" aria-label={t("mm.back")}><Icon name="chevronLeft" /></Link>
-        <div className="mm-title" title={title}>{title || t("mm.untitled")}</div>
+        {renaming != null ? (
+          <input
+            className="mm-title-input"
+            ref={(el) => {
+              if (el && document.activeElement !== el) {
+                el.focus();
+                el.select(); // typing replaces the old name
+              }
+            }}
+            value={renaming}
+            maxLength={200}
+            aria-label={t("mm.rename")}
+            onChange={(e) => setRenaming(e.target.value)}
+            onBlur={commitRename}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitRename();
+              if (e.key === "Escape") setRenaming(null);
+            }}
+          />
+        ) : (
+          <button className="mm-title" title={t("mm.rename")} onClick={() => setRenaming(title)}>{title || t("mm.untitled")}</button>
+        )}
         <span className="mm-sep" />
         <button className="mm-icon" onClick={() => void undo()} disabled={!history.current.past.length} aria-label={t("mm.undo")} title={`${t("mm.undo")} (⌘Z)`}><Icon name="undo" /></button>
         <button className="mm-icon" onClick={() => void redo()} disabled={!history.current.future.length} aria-label={t("mm.redo")} title={`${t("mm.redo")} (⇧⌘Z)`}><Icon name="redo" /></button>
@@ -1446,6 +1510,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
             key={tl}
             className={`mm-icon${tool === tl ? " on" : ""}`}
             aria-pressed={tool === tl}
+            disabled={tl === "topic" && !!layout.rootId}
             aria-label={t(`mm.tool.${tl}`)}
             title={t(`mm.tool.${tl}`)}
             onClick={() => {
@@ -1496,7 +1561,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
               <Icon name={selNode.collapsed ? "expand" : "collapse"} /><span>{selNode.collapsed ? t("mm.expand") : t("mm.collapse")}</span>
             </button>
           )}
-          {selNode.parentId != null && (
+          {(selNode.parentId != null || !hasKids(selNode.id)) && (
             <button className="mm-tool danger" onClick={() => void remove(selNode.id)} title={`${t("mm.delete")} (Del)`}><Icon name="trash" /><span>{t("mm.delete")}</span></button>
           )}
         </div>
@@ -1591,7 +1656,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
         );
       })()}
 
-      {!selected && !editing && tool === "select" && !linkDraft && nodes.length <= 1 && !items.length && <div className="mm-ui mm-hint">{t("mm.hint")}</div>}
+      {!selected && !editing && tool === "select" && !linkDraft && nodes.length <= 1 && !items.length && <div className="mm-ui mm-hint">{t(layout.rootId ? "mm.hint" : "mm.boardHint")}</div>}
       {toast && <div className="mm-ui mm-toast" role="status">{toast}</div>}
     </div>
   );

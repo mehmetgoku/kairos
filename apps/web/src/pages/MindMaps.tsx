@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { outlineSize, parseOutline } from "@focusdeck/core";
 import { Icon } from "../components/Icon";
 import { MindMapEditor, MindMapPreview } from "../components/MindMapEditor";
-import { createMap, deleteMap, duplicateMap, useMindMap, useMindMaps } from "../data/mindmaps";
+import { createBoard, createMap, deleteMap, duplicateMap, useMindMap, useMindMaps } from "../data/mindmaps";
 import { confirmDelete } from "../lib/confirm";
 
 const TEMPLATES = ["blank", "brainstorm", "project", "swot", "week"] as const;
@@ -28,6 +28,16 @@ export function MindMaps() {
       // a template's first line is its centre; the map's centre takes the chosen title instead
       const items = parsed.length === 1 ? parsed[0]!.children : parsed;
       nav(`/maps/${await createMap(name, items)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const makeBoard = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      nav(`/maps/${await createBoard(title.trim() || t("mm.newBoard"))}`);
     } finally {
       setBusy(false);
     }
@@ -65,6 +75,7 @@ export function MindMaps() {
             aria-label={t("mm.titlePlaceholder")}
           />
           <button className="btn primary" disabled={busy} onClick={() => void make("blank")}><Icon name="plus" size={18} />{t("mm.create")}</button>
+          <button className="btn" disabled={busy} onClick={() => void makeBoard()} title={t("mm.blankBoardHint")}><Icon name="square" size={18} />{t("mm.blankBoard")}</button>
         </div>
         <div className="mm-templates">
           <span className="muted small">{t("mm.orStartFrom")}</span>
