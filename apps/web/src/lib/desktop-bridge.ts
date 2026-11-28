@@ -1,4 +1,5 @@
 import { remainingSec } from "@focusdeck/core";
+import { MAC_SOUND } from "./sounds";
 import i18n from "../i18n";
 import { timer } from "../data/pomodoro";
 import { isDesktop } from "./native";
@@ -27,8 +28,8 @@ export async function initDesktop(): Promise<void> {
   // 1. tell Rust what the timer is doing whenever it starts, pauses, resumes or ends
   let lastKey = "";
   const push = () => {
-    const { state } = timer.getSnapshot();
-    const key = [state.status, state.phase, state.startedAt, state.segmentStart, state.accumulatedMs, state.plannedSec, i18n.language].join("|");
+    const { state, cfg } = timer.getSnapshot();
+    const key = [cfg.soundEnabled, cfg.sound, cfg.soundVolume, cfg.soundRepeat, state.status, state.phase, state.startedAt, state.segmentStart, state.accumulatedMs, state.plannedSec, i18n.language].join("|");
     if (key === lastKey) return;
     lastKey = key;
     const now = Date.now();
@@ -44,6 +45,9 @@ export async function initDesktop(): Promise<void> {
           prefix: state.phase === "focus" ? "\u{1F345}" : "☕",
           doneTitle: "Kairos",
           doneBody: state.phase === "focus" ? i18n.t("timer.notifyFocusDone") : i18n.t("timer.notifyBreakDone"),
+          sound: cfg.soundEnabled ? MAC_SOUND[cfg.sound] : null,
+          volume: cfg.soundVolume,
+          repeat: cfg.soundRepeat,
         }
       : null;
     void invoke("timer_sync", { info });

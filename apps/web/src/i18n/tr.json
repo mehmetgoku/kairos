@@ -424,5 +424,30 @@
     "errorTitle": "Güncellemeler denetlenemedi",
     "desktopApp": "masaüstü uygulaması",
     "webApp": "web uygulaması"
+  },
+  "sound": {
+    "title": "Ses",
+    "enabled": "Seans bitince ses çal",
+    "tone": "Ses",
+    "volume": "Ses düzeyi",
+    "repeat": "Tekrar",
+    "preview": "{{name}} sesini dinle",
+    "tones": {
+      "bell": "Zil",
+      "chime": "Çınlama",
+      "ding": "Ding",
+      "gong": "Gong",
+      "calm": "Sakin",
+      "beep": "Bip"
+    },
+    "desc": {
+      "bell": "Net çalan zil",
+      "chime": "Yükselen üç nota",
+      "ding": "Kısa, parlak ding",
+      "gong": "Derin ve uzun gong",
+      "calm": "İki yumuşak nota",
+      "beep": "Üç dijital bip"
+    },
+    "note": "Telefon ve tarayıcılar yalnızca uygulama açıkken ses çalabilir. Mac uygulamasında pencere kapalıyken de çalar."
   }
 }

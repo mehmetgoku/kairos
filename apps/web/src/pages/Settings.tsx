@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { PomodoroConfig } from "@focusdeck/core";
 import { LANGS, setLang, type Lang } from "../i18n";
 import { NumberInput } from "../components/NumberInput";
+import { SoundSettings } from "../components/SoundSettings";
 import { SyncSettings } from "../components/SyncSettings";
 import { TimeField } from "../components/TimeField";
 import { UpdateSettings } from "../components/UpdateSettings";
@@ -82,6 +83,8 @@ export function Settings() {
           </label>
         </div>
       )}
+
+      <SoundSettings />
 
       <SyncSettings />
       <UpdateSettings />

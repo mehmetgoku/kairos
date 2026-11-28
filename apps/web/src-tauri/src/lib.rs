@@ -24,6 +24,39 @@ struct TimerInfo {
     prefix: String,
     done_title: String,
     done_body: String,
+    /// macOS system sound to play when the session ends; None = silent.
+    #[serde(default)]
+    sound: Option<String>,
+    #[serde(default)]
+    volume: f32,
+    #[serde(default)]
+    repeat: u32,
+}
+
+/// Only these built-in macOS sounds may be played (the name becomes part of a file path).
+const SYSTEM_SOUNDS: [&str; 6] = ["Glass", "Hero", "Tink", "Submarine", "Bottle", "Morse"];
+
+/// Plays a built-in macOS sound with `afplay`, `repeat` times, without blocking the caller.
+fn play_system_sound(name: &str, volume: f32, repeat: u32) {
+    if !SYSTEM_SOUNDS.contains(&name) {
+        return;
+    }
+    let path = format!("/System/Library/Sounds/{name}.aiff");
+    let vol = format!("{:.2}", volume.clamp(0.0, 1.0));
+    let times = repeat.clamp(1, 5);
+    std::thread::spawn(move || {
+        for i in 0..times {
+            let _ = std::process::Command::new("afplay").arg("-v").arg(&vol).arg(&path).status();
+            if i + 1 < times {
+                std::thread::sleep(Duration::from_millis(250));
+            }
+        }
+    });
+}
+
+#[tauri::command]
+fn play_sound(name: String, volume: f32, repeat: u32) {
+    play_system_sound(&name, volume, repeat);
 }
 
 #[derive(Default)]
@@ -72,7 +105,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Shared::default())
-        .invoke_handler(tauri::generate_handler![timer_sync])
+        .invoke_handler(tauri::generate_handler![timer_sync, play_sound])
         .setup(|app| {
             let open = MenuItem::with_id(app, "show", "Open Kairos", true, None::<&str>)?;
             let toggle = MenuItem::with_id(app, "toggle", "Start / Pause timer", true, None::<&str>)?;
@@ -122,8 +155,11 @@ pub fn run() {
                                     .builder()
                                     .title(&i.done_title)
                                     .body(&i.done_body)
-                                    .sound("default")
                                     .show();
+                                // the chosen sound is played separately so it follows the user's settings
+                                if let Some(name) = &i.sound {
+                                    play_system_sound(name, i.volume, i.repeat);
+                                }
                             }
                         }
                     }

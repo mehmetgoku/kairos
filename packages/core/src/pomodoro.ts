@@ -16,7 +16,19 @@ export interface PomodoroConfig {
   dailyGoalMin: number;
   /** Cancelled focus sessions shorter than this are discarded (accidental starts). */
   minRecordSec: number;
+  /** Sound when a session ends. */
+  soundEnabled: boolean;
+  sound: ToneId;
+  /** 0..1 */
+  soundVolume: number;
+  /** How many times the sound plays. */
+  soundRepeat: number;
 }
+
+/** End-of-session sounds. The browser synthesizes them; the Mac app maps each to a system sound. */
+export const TONE_IDS = ["bell", "chime", "ding", "gong", "calm", "beep"] as const;
+export type ToneId = (typeof TONE_IDS)[number];
+export const SOUND_REPEATS = [1, 3, 5] as const;
 
 export const DEFAULT_CONFIG: PomodoroConfig = {
   focusMin: 25,
@@ -27,6 +39,10 @@ export const DEFAULT_CONFIG: PomodoroConfig = {
   autoStartFocus: false,
   dailyGoalMin: 120,
   minRecordSec: 60,
+  soundEnabled: true,
+  sound: "bell",
+  soundVolume: 0.7,
+  soundRepeat: 1,
 };
 
 export interface TimerState {

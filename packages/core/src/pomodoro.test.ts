@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG as C, finish, formatClock, initialState, isFinished, pause, remainingSec, resume, setPhase, start } from "./index";
+import { DEFAULT_CONFIG as C, TONE_IDS, finish, formatClock, initialState, isFinished, pause, remainingSec, resume, setPhase, start } from "./index";
 
 const T0 = 1_700_000_000_000;
 const min = (n: number) => n * 60_000;
@@ -81,5 +81,18 @@ describe("pomodoro", () => {
   it("formats the clock", () => {
     expect(formatClock(1500)).toBe("25:00");
     expect(formatClock(59)).toBe("00:59");
+  });
+});
+
+describe("sound settings", () => {
+  it("defaults are valid, and an older saved config without sound fields falls back to them", () => {
+    expect(C.soundEnabled).toBe(true);
+    expect(TONE_IDS).toContain(C.sound);
+    expect(C.soundVolume).toBeGreaterThan(0);
+    expect(C.soundVolume).toBeLessThanOrEqual(1);
+    const old = { focusMin: 30 };
+    const merged = { ...C, ...old };
+    expect(merged.focusMin).toBe(30);
+    expect(merged.sound).toBe("bell");
   });
 });

@@ -424,5 +424,30 @@
     "errorTitle": "Couldn't check for updates",
     "desktopApp": "desktop app",
     "webApp": "web app"
+  },
+  "sound": {
+    "title": "Sound",
+    "enabled": "Play a sound when a session ends",
+    "tone": "Sound",
+    "volume": "Volume",
+    "repeat": "Repeat",
+    "preview": "Preview {{name}}",
+    "tones": {
+      "bell": "Bell",
+      "chime": "Chime",
+      "ding": "Ding",
+      "gong": "Gong",
+      "calm": "Calm",
+      "beep": "Beep"
+    },
+    "desc": {
+      "bell": "Clear ringing bell",
+      "chime": "Three rising notes",
+      "ding": "Short bright ding",
+      "gong": "Deep, long gong",
+      "calm": "Two soft notes",
+      "beep": "Three digital beeps"
+    },
+    "note": "Phones and browsers can only play sound while the app is open. In the Mac app the sound also plays when the window is closed."
   }
 }

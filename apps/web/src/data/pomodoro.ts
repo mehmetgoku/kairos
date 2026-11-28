@@ -18,6 +18,7 @@ import {
 import i18n from "../i18n";
 import { APP_NAME } from "../lib/brand";
 import { isDesktop } from "../lib/native";
+import { playTone, unlockAudio } from "../lib/sounds";
 import { db } from "./db";
 import { repo } from "./index-repo";
 
@@ -110,6 +111,7 @@ export class TimerController {
   }
 
   async start(label?: string | null) {
+    unlockAudio(); // must run inside the click handler, before any await
     await ensureNotificationPermission();
     await this.update(start(this.snap.state, Date.now(), label));
   }
@@ -130,7 +132,7 @@ export class TimerController {
         this.set({ lastSession: { id: row.id, taskId: r.session.taskId, label: r.session.label } });
       }
     }
-    if (natural && r.completed) notifyDone(state.phase);
+    if (natural && r.completed) notifyDone(state.phase, cfg);
     let next = r.next;
     if (r.autoStart) next = start(next, now);
     await this.update(next);
@@ -165,31 +167,14 @@ async function ensureNotificationPermission() {
   }
 }
 
-function notifyDone(phase: Phase) {
+function notifyDone(phase: Phase, cfg: PomodoroConfig) {
   if (isDesktop) return; // sent natively by the Rust side so it also fires when the window is closed
-  beep();
+  if (cfg.soundEnabled) void playTone(cfg.sound, cfg.soundVolume, cfg.soundRepeat);
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   const body = phase === "focus" ? i18n.t("timer.notifyFocusDone") : i18n.t("timer.notifyBreakDone");
   try {
     new Notification(APP_NAME, { body, icon: "/icon.svg" });
   } catch {
     /* some mobile browsers require a service worker; the beep still plays */
-  }
-}
-
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.connect(g);
-    g.connect(ctx.destination);
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.2, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
-    o.start();
-    o.stop(ctx.currentTime + 0.8);
-  } catch {
-    /* audio may be blocked until user interaction */
   }
 }
