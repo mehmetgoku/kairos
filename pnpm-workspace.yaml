@@ -2,3 +2,7 @@ packages:
   - "packages/*"
   - "apps/*"
   - "supabase"
+
+allowBuilds:
+  esbuild: true
+  workerd: true

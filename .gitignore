@@ -8,3 +8,6 @@ dist
 apps/web/src-tauri/target
 apps/web/src-tauri/gen
 apps/web/release
+
+# local editor / agent settings
+.claude/

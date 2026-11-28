@@ -1,7 +1,8 @@
 {
-  "name": "focusdeck",
+  "name": "kairos",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.5.1",
+  "description": "Local-first focus timer, tasks, habits, notes and mind maps with analytics, synced across Mac, iPhone, Android and the web.",
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev": "pnpm --filter @focusdeck/web dev",
