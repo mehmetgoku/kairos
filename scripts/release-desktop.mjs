@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tauriDir = join(root, "apps/web/src-tauri");
-const updatesDir = join(root, "apps/web/public/updates");
+// Kept OUT of apps/web/public on purpose: public/ is bundled into the app itself, so every release would embed the previous one.
+const updatesDir = join(root, "apps/web/release/updates");
 const SITE = process.env.KAIROS_SITE ?? "https://kairos.focusdeck.workers.dev";
 
 const [version, ...noteWords] = process.argv.slice(2);
@@ -80,4 +81,4 @@ const manifest = {
 };
 writeFileSync(join(updatesDir, "latest.json"), JSON.stringify(manifest, null, 2) + "\n");
 
-console.log(`\nReleased ${version} for darwin-${arch}.\nFiles are in apps/web/public/updates/. Publish them with:  pnpm ship`);
+console.log(`\nReleased ${version} for darwin-${arch}.\nFiles are in apps/web/release/updates/. Publish them with:  pnpm ship`);
