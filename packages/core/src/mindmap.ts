@@ -1,3 +1,5 @@
+import type { FontId } from "./board";
+
 /**
  * Mind maps: a tree of nodes per map. Positions are never stored; they are computed from the tree
  * (so two devices editing the same map cannot fight over coordinates), with the root in the middle
@@ -19,6 +21,9 @@ export interface MindNode {
   side: Side | null;
   order: number;
   collapsed: boolean;
+  /** Text style; null/absent uses the default for the node's level. */
+  fontFamily?: FontId | null;
+  fontSize?: number | null;
 }
 
 export interface Size {

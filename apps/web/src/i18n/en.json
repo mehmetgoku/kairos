@@ -543,6 +543,14 @@
       "fit": {
         "k": "⇧1",
         "d": "Fit to screen"
+      },
+      "shapes": {
+        "k": "Left toolbar",
+        "d": "Pick a sticky note or shape, then click the board; drag corners to resize"
+      },
+      "connect": {
+        "k": "● on a shape",
+        "d": "Drag the dots (or the Arrow button) to another item to connect them"
       }
     },
     "tpl": {
@@ -562,6 +570,43 @@
         "title": "Weekly review",
         "outline": "This week\n  Wins\n  What didn't work\n  Lessons\n  Next week\n    Top 3 priorities\n    Habits to focus on"
       }
-    }
+    },
+    "tools": "Board tools",
+    "shapeTools": "Shape tools",
+    "arrowTools": "Arrow tools",
+    "tool": {
+      "select": "Select",
+      "sticky": "Sticky note",
+      "rect": "Rectangle",
+      "round": "Rounded box",
+      "ellipse": "Circle",
+      "diamond": "Diamond",
+      "text": "Text",
+      "link": "Arrow"
+    },
+    "placeHint": "Click anywhere on the board to place a {{shape}}. Esc cancels.",
+    "linkStart": "Press on a shape or node and drag to another one (or click one, then the other).",
+    "linkHint": "Now click the shape or node to connect to. Esc cancels.",
+    "connect": "Connect with an arrow",
+    "arrow": "Arrow",
+    "front": "To front",
+    "label": "Label",
+    "arrowEnds": "Ends",
+    "dashed": "Dashed",
+    "font": "Font",
+    "fonts": {
+      "sans": "Sans",
+      "serif": "Serif",
+      "mono": "Mono",
+      "hand": "Handwritten",
+      "round": "Rounded"
+    },
+    "smaller": "Smaller",
+    "bigger": "Bigger",
+    "auto": "Auto",
+    "stickyPlaceholder": "Write a note…",
+    "shapePlaceholder": "Type…",
+    "labelPlaceholder": "Label",
+    "boardNotes": "Notes on the board"
   }
 }

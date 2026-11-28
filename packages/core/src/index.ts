@@ -11,3 +11,4 @@ export * from "./notes";
 export * from "./analytics";
 export * from "./metrics";
 export * from "./mindmap";
+export * from "./board";

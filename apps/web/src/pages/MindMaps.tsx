@@ -47,7 +47,7 @@ export function MindMaps() {
   };
 
   const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
-  const shown = (maps ?? []).filter((m) => !q.trim() || m.title.toLowerCase().includes(q.trim().toLowerCase()) || m.nodes.some((n) => n.text.toLowerCase().includes(q.trim().toLowerCase())));
+  const shown = (maps ?? []).filter((m) => !q.trim() || m.title.toLowerCase().includes(q.trim().toLowerCase()) || [...m.nodes, ...m.shapes].some((n) => n.text.toLowerCase().includes(q.trim().toLowerCase())));
 
   return (
     <section className="mm-list-page">
@@ -102,10 +102,10 @@ export function MindMaps() {
         {shown.map((m) => (
           <article key={m.id} className="mm-card">
             <Link to={`/maps/${m.id}`} className="mm-card-link" aria-label={m.title || t("mm.untitled")}>
-              <MindMapPreview nodes={m.nodes} />
+              <MindMapPreview nodes={m.nodes} shapes={m.shapes} />
               <div className="mm-card-body">
                 <strong>{m.title || t("mm.untitled")}</strong>
-                <span className="muted small">{t("mm.nodeCount", { count: m.nodes.length })} · {fmt.format(new Date(m.updatedAt))}</span>
+                <span className="muted small">{t("mm.nodeCount", { count: m.nodes.length + m.shapes.length })} · {fmt.format(new Date(m.updatedAt))}</span>
               </div>
             </Link>
             <div className="mm-card-actions">
@@ -141,5 +141,5 @@ export function MindMapPage() {
       </section>
     );
   }
-  return <MindMapEditor key={id} mapId={id} title={data.map.title} nodes={data.nodes} />;
+  return <MindMapEditor key={id} mapId={id} title={data.map.title} nodes={data.nodes} items={data.items} />;
 }

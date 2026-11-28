@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { type MindColor, type MindNode, type OutlineItem, type Side, MIND_COLORS, branchPalette } from "@focusdeck/core";
+import { type BoardItem, type BoardShape, type MindColor, type MindNode, type OutlineItem, type Side, MIND_COLORS, branchPalette, parseFont, parseFontSize, parseLink, parseShape, rowKind, uuidv7 } from "@focusdeck/core";
 import { db } from "./db";
 import { repo } from "./index-repo";
 
@@ -17,7 +17,24 @@ export function toMindNode(r: Record<string, unknown>): MindNode {
     side: r.side === "left" || r.side === "right" ? (r.side as Side) : null,
     order: typeof r.order === "number" ? r.order : 0,
     collapsed: Boolean(r.collapsed),
+    fontFamily: parseFont(r.fontFamily),
+    fontSize: parseFontSize(r.fontSize),
   };
+}
+
+/** Splits a map's rows into the tree and the free board items (shapes and arrows). */
+export function splitRows(rows: Record<string, unknown>[]): { nodes: MindNode[]; items: BoardItem[] } {
+  const nodes: MindNode[] = [];
+  const items: BoardItem[] = [];
+  for (const r of rows) {
+    const k = rowKind(r);
+    if (k === "node") nodes.push(toMindNode(r));
+    else {
+      const it = k === "shape" ? parseShape(r) : parseLink(r);
+      if (it) items.push(it);
+    }
+  }
+  return { nodes, items };
 }
 
 export interface MapSummary {
@@ -25,6 +42,7 @@ export interface MapSummary {
   title: string;
   updatedAt: number;
   nodes: MindNode[];
+  shapes: BoardShape[];
 }
 
 /** All maps with their nodes (for the list and its previews), most recently edited first. */
@@ -34,17 +52,22 @@ export function useMindMaps(): MapSummary[] | undefined {
       db.mindmaps.filter((r) => r.deletedAt == null).toArray(),
       db.mind_nodes.filter((r) => r.deletedAt == null).toArray(),
     ]);
-    const byMap = new Map<string, { nodes: MindNode[]; last: number }>();
+    const byMap = new Map<string, { nodes: MindNode[]; shapes: BoardShape[]; last: number }>();
     for (const r of nodes) {
-      const e = byMap.get(r.mapId as string) ?? { nodes: [], last: 0 };
-      e.nodes.push(toMindNode(r));
+      const e = byMap.get(r.mapId as string) ?? { nodes: [], shapes: [], last: 0 };
+      const k = rowKind(r);
+      if (k === "node") e.nodes.push(toMindNode(r));
+      else if (k === "shape") {
+        const sh = parseShape(r);
+        if (sh) e.shapes.push(sh);
+      }
       e.last = Math.max(e.last, (r.updatedAt as number) ?? 0);
       byMap.set(r.mapId as string, e);
     }
     return maps
       .map((m) => {
         const e = byMap.get(m.id);
-        return { id: m.id, title: (m.title as string) ?? "", updatedAt: Math.max((m.updatedAt as number) ?? 0, e?.last ?? 0), nodes: e?.nodes ?? [] };
+        return { id: m.id, title: (m.title as string) ?? "", updatedAt: Math.max((m.updatedAt as number) ?? 0, e?.last ?? 0), nodes: e?.nodes ?? [], shapes: e?.shapes ?? [] };
       })
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }, []);
@@ -53,9 +76,9 @@ export function useMindMaps(): MapSummary[] | undefined {
 export function useMindMap(mapId: string) {
   return useLiveQuery(async () => {
     const map = await db.mindmaps.get(mapId);
-    if (!map || map.deletedAt != null) return { map: null, nodes: [] as MindNode[] };
+    if (!map || map.deletedAt != null) return { map: null, nodes: [] as MindNode[], items: [] as BoardItem[] };
     const rows = await db.mind_nodes.where("mapId").equals(mapId).filter((r) => r.deletedAt == null).toArray();
-    return { map: { id: map.id, title: (map.title as string) ?? "" }, nodes: rows.map(toMindNode) };
+    return { map: { id: map.id, title: (map.title as string) ?? "" }, ...splitRows(rows) };
   }, [mapId]);
 }
 
@@ -84,9 +107,17 @@ export async function createMap(title: string, outline: OutlineItem[] = []): Pro
   return map.id;
 }
 
-export type NodePatch = Partial<Pick<MindNode, "parentId" | "text" | "color" | "side" | "order" | "collapsed">> & { deletedAt?: number | null };
+/** Any change to a row of the map (tree node, shape or arrow). */
+export type NodePatch = Record<string, unknown>;
 
 export const patchNode = (id: string, patch: NodePatch) => repo.update("mind_nodes", id, patch);
+
+/** Creates a shape or arrow row; the caller picks the id so it can show the item before the write lands. */
+export async function createItem(item: BoardItem) {
+  const { kind, ...rest } = item;
+  await repo.create("mind_nodes", { kind, ...rest });
+  return item.id;
+}
 
 export async function setMapTitle(mapId: string, title: string) {
   await repo.update("mindmaps", mapId, { title: title.trim().slice(0, MAX_NODE_TEXT) });
@@ -101,7 +132,7 @@ export async function deleteMap(mapId: string) {
 export async function duplicateMap(mapId: string, suffix: string): Promise<string | null> {
   const map = await db.mindmaps.get(mapId);
   if (!map) return null;
-  const nodes = (await db.mind_nodes.where("mapId").equals(mapId).filter((r) => r.deletedAt == null).toArray()).map(toMindNode);
+  const { nodes, items } = splitRows(await db.mind_nodes.where("mapId").equals(mapId).filter((r) => r.deletedAt == null).toArray());
   const copy = await repo.create("mindmaps", { title: `${(map.title as string) ?? ""} ${suffix}`.trim() });
   const ids = new Map<string, string>();
   // parents before children so every copied node can point at its copied parent
@@ -112,7 +143,17 @@ export async function duplicateMap(mapId: string, suffix: string): Promise<strin
     const parent = n.parentId == null ? null : (ids.get(n.parentId) ?? null);
     const text = n.parentId == null ? `${n.text} ${suffix}`.trim() : n.text;
     ids.set(n.id, await createNode(copy.id, parent, n.order, text, n.side, n.color));
-    if (n.collapsed) await patchNode(ids.get(n.id)!, { collapsed: true });
+    const extra: NodePatch = {};
+    if (n.collapsed) extra.collapsed = true;
+    if (n.fontFamily) extra.fontFamily = n.fontFamily;
+    if (n.fontSize) extra.fontSize = n.fontSize;
+    if (Object.keys(extra).length) await patchNode(ids.get(n.id)!, extra);
+  }
+  // shapes first so arrows can point at the copies
+  for (const it of items) if (it.kind === "shape") ids.set(it.id, await createItem({ ...it, id: uuidv7(), mapId: copy.id }));
+  for (const it of items) {
+    if (it.kind !== "link" || !ids.has(it.fromId) || !ids.has(it.toId)) continue;
+    await createItem({ ...it, id: uuidv7(), mapId: copy.id, fromId: ids.get(it.fromId)!, toId: ids.get(it.toId)! });
   }
   return copy.id;
 }

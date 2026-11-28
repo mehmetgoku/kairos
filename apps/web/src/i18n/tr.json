@@ -543,6 +543,14 @@
       "fit": {
         "k": "⇧1",
         "d": "Ekrana sığdır"
+      },
+      "shapes": {
+        "k": "Sol araç çubuğu",
+        "d": "Yapışkan not veya şekil seç, sonra tahtaya tıkla; köşelerden boyutlandır"
+      },
+      "connect": {
+        "k": "Şekildeki ●",
+        "d": "Noktaları (ya da Ok düğmesini) başka bir öğeye sürükleyerek bağla"
       }
     },
     "tpl": {
@@ -562,6 +570,43 @@
         "title": "Haftalık değerlendirme",
         "outline": "Bu hafta\n  Kazanımlar\n  İşe yaramayanlar\n  Dersler\n  Gelecek hafta\n    İlk 3 öncelik\n    Odaklanılacak alışkanlıklar"
       }
-    }
+    },
+    "tools": "Tahta araçları",
+    "shapeTools": "Şekil araçları",
+    "arrowTools": "Ok araçları",
+    "tool": {
+      "select": "Seç",
+      "sticky": "Yapışkan not",
+      "rect": "Dikdörtgen",
+      "round": "Yuvarlak kutu",
+      "ellipse": "Daire",
+      "diamond": "Eşkenar dörtgen",
+      "text": "Metin",
+      "link": "Ok"
+    },
+    "placeHint": "{{shape}} eklemek için tahtada bir yere tıkla. Esc ile vazgeç.",
+    "linkStart": "Bir şeklin veya düğümün üzerine basıp diğerine sürükle (ya da önce birine, sonra diğerine tıkla).",
+    "linkHint": "Şimdi bağlanacak şekle veya düğüme tıkla. Esc ile vazgeç.",
+    "connect": "Okla bağla",
+    "arrow": "Ok",
+    "front": "Öne getir",
+    "label": "Etiket",
+    "arrowEnds": "Uçlar",
+    "dashed": "Kesikli",
+    "font": "Yazı tipi",
+    "fonts": {
+      "sans": "Sans",
+      "serif": "Serif",
+      "mono": "Mono",
+      "hand": "El yazısı",
+      "round": "Yuvarlak"
+    },
+    "smaller": "Küçült",
+    "bigger": "Büyüt",
+    "auto": "Oto",
+    "stickyPlaceholder": "Not yaz…",
+    "shapePlaceholder": "Yaz…",
+    "labelPlaceholder": "Etiket",
+    "boardNotes": "Tahtadaki notlar"
   }
 }

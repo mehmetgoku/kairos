@@ -1,37 +1,89 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
+  type ArrowStyle,
+  type BoardItem,
+  type BoardLink,
+  type BoardShape,
+  type Box,
+  type FontId,
   type Layout,
   type MindColor,
   type MindNode,
   type Placed,
+  type ShapeColor,
+  type ShapeKind,
   type Side,
+  ARROWS,
+  FONTS,
+  FONT_SIZES,
+  MAX_SHAPE_TEXT,
   MIND_COLORS,
+  SHAPE_COLORS,
+  SHAPE_DEFAULT_COLOR,
+  SHAPE_DEFAULT_SIZE,
+  arrowHead,
+  boundaryPoint,
   canReparent,
   childrenMap,
+  clampFont,
   findRoot,
+  hitBox,
   layoutMindMap,
+  linkEnds,
+  linksTouching,
   mindMapToMarkdown,
   nextBranchColor,
   orderBetween,
+  outlineOf,
+  resizeBox,
   sideOf,
   subtreeIds,
   uuidv7,
 } from "@focusdeck/core";
-import { Icon } from "./Icon";
-import { MAX_NODE_TEXT, type NodePatch, createNode, patchNode, setMapTitle } from "../data/mindmaps";
+import { Icon, type IconName } from "./Icon";
+import { MAX_NODE_TEXT, type NodePatch, createItem, createNode, patchNode, setMapTitle } from "../data/mindmaps";
 import { download } from "../data/export";
 
 export const MIND_HEX: Record<MindColor, string> = {
   orange: "#fb923c", amber: "#fbbf24", lime: "#a3e635", teal: "#2dd4bf", sky: "#38bdf8", violet: "#a78bfa", pink: "#f472b6", rose: "#fb7185",
 };
+/** Shape colours: the strong tone (borders, arrows, text shapes) and the pastel paper of sticky notes. */
+export const SHAPE_HEX: Record<ShapeColor, string> = {
+  yellow: "#facc15", orange: "#fb923c", green: "#4ade80", teal: "#2dd4bf", blue: "#60a5fa", purple: "#c084fc", pink: "#f472b6", red: "#f87171", gray: "#94a3b8", white: "#f1f5f9",
+};
+const STICKY_HEX: Record<ShapeColor, string> = {
+  yellow: "#fef08a", orange: "#fed7aa", green: "#bbf7d0", teal: "#99f6e4", blue: "#bfdbfe", purple: "#e9d5ff", pink: "#fbcfe8", red: "#fecaca", gray: "#e2e8f0", white: "#ffffff",
+};
+export const FONT_CSS: Record<FontId, string> = {
+  sans: 'var(--font)',
+  serif: 'ui-serif, "New York", Georgia, "Times New Roman", serif',
+  mono: 'var(--mono)',
+  hand: '"Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive',
+  round: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", var(--font)',
+};
+const LINK_DEFAULT = "#94a3b8";
+
+type Tool = "select" | ShapeKind | "link";
+const TOOLS: { tool: Tool; icon: IconName }[] = [
+  { tool: "select", icon: "cursor" },
+  { tool: "sticky", icon: "sticky" },
+  { tool: "rect", icon: "square" },
+  { tool: "round", icon: "roundSquare" },
+  { tool: "ellipse", icon: "circle" },
+  { tool: "diamond", icon: "diamond" },
+  { tool: "text", icon: "text" },
+  { tool: "link", icon: "arrow" },
+];
 
 interface View { x: number; y: number; k: number }
 interface Patch { id: string; fields: NodePatch }
 interface Step { undo: Patch[]; redo: Patch[] }
 type Drop = { kind: "child" | "before" | "after"; target: string } | { kind: "side"; side: Side; order: number } | null;
+type Rect = { x: number; y: number; w: number; h: number };
+type Handle = "nw" | "ne" | "sw" | "se";
 
 const MIN_K = 0.15;
 const MAX_K = 2.5;
@@ -48,7 +100,14 @@ function edgePath(a: Placed, b: Placed): string {
   return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
 }
 
-export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; title: string; nodes: MindNode[] }) {
+const textStyle = (fontFamily: FontId | null | undefined, fontSize: number | null | undefined): CSSProperties => ({
+  ...(fontFamily ? { fontFamily: FONT_CSS[fontFamily] } : {}),
+  ...(fontSize ? { fontSize } : {}),
+});
+
+const NO_ITEMS: BoardItem[] = [];
+
+export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems = NO_ITEMS }: { mapId: string; title: string; nodes: MindNode[]; items?: BoardItem[] }) {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLDivElement>(null);
   const nodeEls = useRef(new Map<string, HTMLDivElement>());
@@ -65,26 +124,52 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
   const fitted = useRef(localStorage.getItem(viewKey(mapId)) != null);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string; selectAll: boolean } | null>(null);
-  const fresh = useRef<string | null>(null); // a just-created node; dropped again if left empty
+  const fresh = useRef<string | null>(null); // a just-created node/shape; a node is dropped again if left empty
+  const [tool, setTool] = useState<Tool>("select");
+
   /**
-   * Nodes created here but not yet back from the database. They are shown (and editable) at once, so
+   * Things created here but not yet back from the database. They are shown (and editable) at once, so
    * typing right after Tab/Enter lands in the new node instead of racing the write.
    */
   const [ghosts, setGhosts] = useState<MindNode[]>([]);
+  const [ghostItems, setGhostItems] = useState<BoardItem[]>([]);
+  /** Field values just written for board items, shown until the database reflects them (no flicker). */
+  const [optim, setOptim] = useState<Map<string, NodePatch>>(new Map());
   const writes = useRef(new Map<string, Promise<unknown>>()); // id -> its create, awaited before patching it
   const nodes = useMemo(() => {
     if (!ghosts.length) return stored;
     const have = new Set(stored.map((n) => n.id));
     return [...stored, ...ghosts.filter((g) => !have.has(g.id))];
   }, [stored, ghosts]);
+  const items = useMemo(() => {
+    const have = new Set(storedItems.map((n) => n.id));
+    const all = ghostItems.length ? [...storedItems, ...ghostItems.filter((g) => !have.has(g.id))] : storedItems;
+    return optim.size ? all.map((it) => (optim.has(it.id) ? ({ ...it, ...optim.get(it.id) } as BoardItem) : it)) : all;
+  }, [storedItems, ghostItems, optim]);
   useEffect(() => {
     if (ghosts.length && ghosts.some((g) => stored.some((n) => n.id === g.id))) setGhosts((gs) => gs.filter((g) => !stored.some((n) => n.id === g.id)));
   }, [stored, ghosts]);
+  useEffect(() => {
+    if (ghostItems.length && ghostItems.some((g) => storedItems.some((n) => n.id === g.id))) setGhostItems((gs) => gs.filter((g) => !storedItems.some((n) => n.id === g.id)));
+    if (!optim.size) return;
+    const byId = new Map(storedItems.map((i) => [i.id, i as unknown as Record<string, unknown>]));
+    const done = [...optim].filter(([id, p]) => {
+      const r = byId.get(id);
+      return !r || Object.entries(p).every(([k, v]) => JSON.stringify(r[k] ?? null) === JSON.stringify(v ?? null));
+    });
+    if (done.length) setOptim((m) => {
+      const next = new Map(m);
+      for (const [id] of done) next.delete(id);
+      return next;
+    });
+  }, [storedItems, ghostItems, optim]);
+
   const history = useRef<{ past: Step[]; future: Step[] }>({ past: [], future: [] });
   const [, bump] = useState(0);
-  const [palette, setPalette] = useState(false);
-  const [menu, setMenu] = useState<"export" | "help" | null>(null);
+  const [menu, setMenu] = useState<"export" | "help" | "palette" | "font" | null>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number; drop: Drop } | null>(null);
+  const [live, setLive] = useState<({ id: string } & Rect) | null>(null); // a shape being moved or resized
+  const [linkDraft, setLinkDraft] = useState<{ from: string; x: number; y: number; over: string | null } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const layout: Layout = useMemo(() => layoutMindMap(nodes, sizes), [nodes, sizes]);
@@ -96,6 +181,10 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     return m;
   }, [kids]);
   const root = layout.rootId ? byId.get(layout.rootId) ?? null : null;
+  const shapes = useMemo(() => items.filter((i): i is BoardShape => i.kind === "shape").sort((a, b) => a.z - b.z), [items]);
+  const links = useMemo(() => items.filter((i): i is BoardLink => i.kind === "link"), [items]);
+  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const exists = (id: string) => byId.has(id) || itemById.has(id);
 
   // ---------- persistence of the view, and the map title following the root text ----------
   useEffect(() => {
@@ -127,7 +216,7 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     }
   }, [layout, nodes, sizes, kids]);
 
-  // ---------- measuring nodes (their size drives the layout) ----------
+  // ---------- measuring nodes and shapes (node sizes drive the layout; shape heights grow with text) ----------
   const measure = useCallback(() => {
     let changed = false;
     const next = new Map(sizes);
@@ -143,20 +232,47 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
   }, [sizes]);
   useLayoutEffect(measure);
 
+  /** Where a shape is drawn (live while dragging) and its outline box (taller if its text overflows). */
+  const shapeRect = (s: BoardShape): Rect => (live?.id === s.id ? live : s);
+  const boxOf = (id: string): Box | null => {
+    const s = itemById.get(id);
+    if (s?.kind === "shape") {
+      const r = shapeRect(s);
+      const h = Math.max(r.h, sizes.get(id)?.h ?? 0);
+      return { x: r.x, y: r.y - r.h / 2 + h / 2, w: r.w, h, outline: outlineOf(s.shape) };
+    }
+    const p = layout.placed.get(id);
+    return p && sizes.has(id) ? { x: p.x, y: p.y, w: p.w, h: p.h, outline: "rect" } : null;
+  };
+
   // ---------- view helpers ----------
-  const fit = useCallback(() => {
+  const contentBounds = () => {
+    const b = { ...layout.bounds };
+    for (const s of shapes) {
+      b.minX = Math.min(b.minX, s.x - s.w / 2);
+      b.maxX = Math.max(b.maxX, s.x + s.w / 2);
+      b.minY = Math.min(b.minY, s.y - s.h / 2);
+      b.maxY = Math.max(b.maxY, s.y + s.h / 2);
+    }
+    return b;
+  };
+  const fit = () => {
     const el = canvasRef.current;
     if (!el || !layout.rootId) return;
-    const { minX, minY, maxX, maxY } = layout.bounds;
-    const pad = 80;
-    const k = clampK(Math.min(el.clientWidth / (maxX - minX + pad * 2), el.clientHeight / (maxY - minY + pad * 2), 1.25));
-    setView({ k, x: el.clientWidth / 2 - k * ((minX + maxX) / 2), y: el.clientHeight / 2 - k * ((minY + maxY) / 2) });
-  }, [layout]);
+    const { minX, minY, maxX, maxY } = contentBounds();
+    const pad = 28; // screen pixels around the content
+    const left = 64, top = 56; // room for the tool bar on the left and the header on top
+    const w = el.clientWidth - left, h = el.clientHeight - top;
+    const k = clampK(Math.min((w - pad * 2) / Math.max(1, maxX - minX), (h - pad * 2) / Math.max(1, maxY - minY), 1.25));
+    setView({ k, x: left + w / 2 - k * ((minX + maxX) / 2), y: top + h / 2 - k * ((minY + maxY) / 2) });
+  };
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
   useLayoutEffect(() => {
     if (fitted.current || !layout.rootId || nodes.some((n) => !layout.hidden.has(n.id) && !sizes.has(n.id))) return;
     fitted.current = true;
-    fit();
-  }, [fit, layout, nodes, sizes]);
+    fitRef.current();
+  }, [layout, nodes, sizes]);
 
   const zoomAt = useCallback((factor: number, px?: number, py?: number) => {
     const el = canvasRef.current;
@@ -177,15 +293,18 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     const left = v.x + (p.x - p.w / 2) * v.k, right = v.x + (p.x + p.w / 2) * v.k;
     const top = v.y + (p.y - p.h / 2) * v.k, bottom = v.y + (p.y + p.h / 2) * v.k;
     let dx = 0, dy = 0;
-    if (left < m) dx = m - left; else if (right > el.clientWidth - m) dx = el.clientWidth - m - right;
+    if (left < m + 56) dx = m + 56 - left; else if (right > el.clientWidth - m) dx = el.clientWidth - m - right;
     if (top < m + 56) dy = m + 56 - top; else if (bottom > el.clientHeight - m - 70) dy = el.clientHeight - m - 70 - bottom;
     if (dx || dy) setView({ ...v, x: v.x + dx, y: v.y + dy });
   }, [selected, layout, sizes]);
 
   // ---------- history ----------
+  const settled = async (id: string) => {
+    await writes.current.get(id)?.catch(() => undefined);
+  };
   const apply = async (patches: Patch[]) => {
     for (const p of patches) {
-      await writes.current.get(p.id)?.catch(() => undefined);
+      await settled(p.id);
       await patchNode(p.id, p.fields);
     }
   };
@@ -195,8 +314,19 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     history.current.future = [];
     bump((x) => x + 1);
   };
+  /** Shows board item changes at once; the database catches up behind. */
+  const showNow = (patches: Patch[]) => {
+    const forItems = patches.filter((p) => itemById.has(p.id));
+    if (!forItems.length) return;
+    setOptim((m) => {
+      const next = new Map(m);
+      for (const p of forItems) next.set(p.id, { ...next.get(p.id), ...p.fields });
+      return next;
+    });
+  };
   const run = async (step: Step) => {
     record(step);
+    showNow(step.redo);
     await apply(step.redo);
   };
   const undo = async () => {
@@ -204,6 +334,7 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     if (!s) return;
     history.current.future.push(s);
     bump((x) => x + 1);
+    showNow(s.undo);
     await apply(s.undo);
   };
   const redo = async () => {
@@ -211,18 +342,28 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     if (!s) return;
     history.current.past.push(s);
     bump((x) => x + 1);
+    showNow(s.redo);
     await apply(s.redo);
   };
-  const before = (n: MindNode, keys: (keyof NodePatch)[]): NodePatch =>
-    Object.fromEntries(keys.map((k) => [k, (n as unknown as Record<string, unknown>)[k] ?? null])) as NodePatch;
+  const rowOf = (id: string) => (byId.get(id) ?? itemById.get(id)) as unknown as Record<string, unknown> | undefined;
+  /** Changes fields of any node/shape/arrow as one undoable step. */
+  const change = async (id: string, fields: NodePatch) => {
+    const r = rowOf(id);
+    if (!r) return;
+    const changed = Object.entries(fields).filter(([k, v]) => JSON.stringify(r[k] ?? null) !== JSON.stringify(v ?? null));
+    if (!changed.length) return;
+    const after = Object.fromEntries(changed);
+    const prior = Object.fromEntries(changed.map(([k]) => [k, r[k] ?? null]));
+    await run({ undo: [{ id, fields: prior }], redo: [{ id, fields: after }] });
+  };
 
   // ---------- actions ----------
+  const textOf = (id: string) => (byId.get(id)?.text ?? (itemById.get(id) as { text?: string } | undefined)?.text ?? "");
   const startEdit = (id: string, text?: string) => {
-    const n = byId.get(id);
-    if (!n) return;
-    setPalette(false);
+    if (!exists(id)) return;
+    setMenu(null);
     setSelected(id);
-    setEditing({ id, text: text ?? n.text, selectAll: text == null });
+    setEditing({ id, text: text ?? textOf(id), selectAll: text == null });
   };
 
   /** Creates a node optimistically and opens it for typing straight away. */
@@ -236,12 +377,42 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     void write.finally(() => writes.current.delete(id));
     record({ undo: [{ id, fields: { deletedAt: Date.now() } }, ...extra.undo], redo: [{ id, fields: { deletedAt: null } }, ...extra.redo] });
     fresh.current = id;
-    setPalette(false);
+    setMenu(null);
     setSelected(id);
     setEditing({ id, text: "", selectAll: false });
   };
-  const settled = async (id: string) => {
-    await writes.current.get(id)?.catch(() => undefined);
+
+  /** Adds a shape or arrow optimistically. */
+  const spawnItem = (item: BoardItem, edit: boolean) => {
+    setGhostItems((gs) => [...gs, item]);
+    const write = createItem(item);
+    writes.current.set(item.id, write);
+    void write.finally(() => writes.current.delete(item.id));
+    record({ undo: [{ id: item.id, fields: { deletedAt: Date.now() } }], redo: [{ id: item.id, fields: { deletedAt: null } }] });
+    setMenu(null);
+    setSelected(item.id);
+    if (edit) {
+      fresh.current = item.id;
+      setEditing({ id: item.id, text: "", selectAll: false });
+    }
+  };
+  const topZ = () => shapes.reduce((m, s) => Math.max(m, s.z), 0) + 1;
+
+  const addShape = (kind: ShapeKind, at: { x: number; y: number }) => {
+    const size = SHAPE_DEFAULT_SIZE[kind];
+    spawnItem({ id: uuidv7(), mapId, kind: "shape", shape: kind, x: Math.round(at.x), y: Math.round(at.y), ...size, text: "", color: SHAPE_DEFAULT_COLOR[kind], fontFamily: kind === "sticky" ? "hand" : null, fontSize: null, z: topZ() }, true);
+  };
+
+  const addLink = (fromId: string, toId: string) => {
+    if (fromId === toId || !exists(fromId) || !exists(toId)) return;
+    if (links.some((l) => (l.fromId === fromId && l.toId === toId) || (l.fromId === toId && l.toId === fromId))) return; // already connected
+    spawnItem({ id: uuidv7(), mapId, kind: "link", fromId, toId, text: "", color: null, arrow: "end", dashed: false }, false);
+  };
+
+  const duplicateShape = (id: string) => {
+    const s = itemById.get(id);
+    if (s?.kind !== "shape") return;
+    spawnItem({ ...s, id: uuidv7(), x: s.x + 32, y: s.y + 32, z: topZ() }, false);
   };
 
   const addChild = async (parentId: string) => {
@@ -276,22 +447,27 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     spawn(pid, orderBetween(list[i]?.order, list[i + 1]?.order), side);
   };
 
+  /** Deletes a node (with its branch), a shape or an arrow; arrows attached to deleted things go too. */
   const remove = async (id: string) => {
     if (id === layout.rootId) return;
-    const pid = parentOf.get(id) ?? null;
-    const sibs = pid ? (kids.get(pid) ?? []) : [];
-    const i = sibs.findIndex((x) => x.id === id);
-    const next = sibs[i + 1]?.id ?? sibs[i - 1]?.id ?? pid;
-    const ids = subtreeIds(nodes, id);
+    let next: string | null = null;
+    let ids: string[];
+    if (byId.has(id)) {
+      const pid = parentOf.get(id) ?? null;
+      const sibs = pid ? (kids.get(pid) ?? []) : [];
+      const i = sibs.findIndex((x) => x.id === id);
+      next = sibs[i + 1]?.id ?? sibs[i - 1]?.id ?? pid;
+      ids = subtreeIds(nodes, id);
+    } else {
+      ids = [id];
+    }
+    const gone = new Set(ids);
+    for (const l of linksTouching(links, gone)) gone.add(l.id);
     const now = Date.now();
-    await run({ undo: ids.map((x) => ({ id: x, fields: { deletedAt: null } })), redo: ids.map((x) => ({ id: x, fields: { deletedAt: now } })) });
+    const all = [...gone];
+    setGhostItems((gs) => gs.filter((g) => !gone.has(g.id)));
+    await run({ undo: all.map((x) => ({ id: x, fields: { deletedAt: null } })), redo: all.map((x) => ({ id: x, fields: { deletedAt: now } })) });
     setSelected(next);
-  };
-
-  const setColor = async (id: string, color: MindColor | null) => {
-    const n = byId.get(id);
-    if (!n || n.color === color) return;
-    await run({ undo: [{ id, fields: { color: n.color } }], redo: [{ id, fields: { color } }] });
   };
 
   const toggleCollapse = async (id: string) => {
@@ -299,12 +475,6 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     if (!n || !(kids.get(id)?.length)) return;
     await run({ undo: [{ id, fields: { collapsed: n.collapsed } }], redo: [{ id, fields: { collapsed: !n.collapsed } }] });
     if (!n.collapsed && selected && selected !== id && subtreeIds(nodes, id).includes(selected)) setSelected(id);
-  };
-
-  const move = async (id: string, fields: Pick<NodePatch, "parentId" | "order" | "side">) => {
-    const n = byId.get(id);
-    if (!n) return;
-    await run({ undo: [{ id, fields: before(n, ["parentId", "order", "side"]) }], redo: [{ id, fields }] });
   };
 
   // ---------- editing ----------
@@ -334,31 +504,35 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     if (!editing || finishing.current === editing.id) return;
     const id = editing.id;
     finishing.current = id;
-    const text = (editRef.current?.innerText ?? liveText.current).replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_NODE_TEXT);
+    const item = itemById.get(id);
+    const max = item ? MAX_SHAPE_TEXT : MAX_NODE_TEXT;
+    const text = (editRef.current?.innerText ?? liveText.current).replace(/ /g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
     setEditing(null);
     canvasRef.current?.focus({ preventScroll: true });
     const isFresh = fresh.current === id;
     if (isFresh) fresh.current = null;
-    if (isFresh && !text) {
-      // an empty new node is dropped again, together with its "create" history step
+    // an empty new node (or text box) is dropped again, together with its "create" history step;
+    // empty sticky notes and shapes stay, they are useful as they are
+    if (isFresh && !text && (!item || (item.kind === "shape" && item.shape === "text"))) {
       const last = history.current.past[history.current.past.length - 1];
       if (last?.redo[0]?.id === id) history.current.past.pop();
       bump((x) => x + 1);
       setGhosts((gs) => gs.filter((g) => g.id !== id));
-      setSelected(parentOf.get(id) ?? layout.rootId);
+      setGhostItems((gs) => gs.filter((g) => g.id !== id));
+      setSelected(item ? null : (parentOf.get(id) ?? layout.rootId));
       void settled(id).then(() => patchNode(id, { deletedAt: Date.now() }));
       return;
     }
     if (isFresh) {
       // part of creating it: one undo removes the node
       setGhosts((gs) => gs.map((g) => (g.id === id ? { ...g, text } : g)));
-      void settled(id).then(() => patchNode(id, { text }));
-    } else {
-      const n = byId.get(id);
-      if (n && text && n.text !== text) void run({ undo: [{ id, fields: { text: n.text } }], redo: [{ id, fields: { text } }] });
+      setGhostItems((gs) => gs.map((g) => (g.id === id ? { ...g, text } : g)));
+      if (text) void settled(id).then(() => patchNode(id, { text }));
+    } else if (text !== textOf(id) && (text || item)) {
+      void change(id, { text });
     }
-    if (then === "child") void addChild(id);
-    if (then === "sibling") void addSibling(id);
+    if (then === "child" && byId.has(id)) void addChild(id);
+    if (then === "sibling" && byId.has(id)) void addSibling(id);
   };
 
   // leaving the page mid-edit still saves the text (or drops a new node that was left empty)
@@ -403,60 +577,79 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
   const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (editing) return;
     const mod = e.metaKey || e.ctrlKey;
-    const sel = selected && byId.has(selected) ? selected : null;
+    const sel = selected && exists(selected) ? selected : null;
+    const selItem = sel ? itemById.get(sel) : undefined;
     if (mod && e.key.toLowerCase() === "z") {
       e.preventDefault();
       void (e.shiftKey ? redo() : undo());
       return;
     }
     if (mod && e.key.toLowerCase() === "y") return e.preventDefault(), void redo();
+    if (mod && e.key.toLowerCase() === "d" && selItem?.kind === "shape") return e.preventDefault(), duplicateShape(selItem.id);
     if (mod && (e.key === "=" || e.key === "+")) return e.preventDefault(), zoomAt(1.2);
     if (mod && e.key === "-") return e.preventDefault(), zoomAt(1 / 1.2);
     if ((mod && e.key === "0") || (e.shiftKey && e.code === "Digit1")) return e.preventDefault(), fit();
     if (mod || e.altKey) return;
-    switch (e.key) {
-      case "Tab":
-        e.preventDefault();
-        void addChild(sel ?? layout.rootId!);
-        return;
-      case "Enter":
-        e.preventDefault();
-        if (sel) void addSibling(sel);
-        else setSelected(layout.rootId);
-        return;
-      case "Delete":
-      case "Backspace":
-        if (sel) (e.preventDefault(), void remove(sel));
-        return;
-      case "F2":
-        if (sel) (e.preventDefault(), startEdit(sel));
-        return;
-      case " ":
-        if (sel) (e.preventDefault(), void toggleCollapse(sel));
-        return;
-      case "Escape":
-        setSelected(null);
-        setPalette(false);
-        setMenu(null);
-        return;
-      case "ArrowLeft": case "ArrowRight": case "ArrowUp": case "ArrowDown":
-        e.preventDefault();
-        navigate(e.key.slice(5).toLowerCase() as "left");
-        return;
+    if (e.key === "Escape") {
+      setSelected(null);
+      setMenu(null);
+      setLinkDraft(null);
+      setTool("select");
+      return;
     }
-    // typing starts editing the selected node with that character (like a spreadsheet cell)
+    if (selItem) {
+      if (e.key === "Delete" || e.key === "Backspace") return e.preventDefault(), void remove(selItem.id);
+      if (e.key === "Enter" || e.key === "F2") return e.preventDefault(), startEdit(selItem.id);
+      if (selItem.kind === "shape" && e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        const d = e.shiftKey ? 10 : 1;
+        const [dx, dy] = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key] ?? [0, 0];
+        void change(selItem.id, { x: selItem.x + dx!, y: selItem.y + dy! });
+        return;
+      }
+    } else {
+      switch (e.key) {
+        case "Tab":
+          e.preventDefault();
+          void addChild(sel ?? layout.rootId!);
+          return;
+        case "Enter":
+          e.preventDefault();
+          if (sel) void addSibling(sel);
+          else setSelected(layout.rootId);
+          return;
+        case "Delete":
+        case "Backspace":
+          if (sel) (e.preventDefault(), void remove(sel));
+          return;
+        case "F2":
+          if (sel) (e.preventDefault(), startEdit(sel));
+          return;
+        case " ":
+          if (sel) (e.preventDefault(), void toggleCollapse(sel));
+          return;
+        case "ArrowLeft": case "ArrowRight": case "ArrowUp": case "ArrowDown":
+          e.preventDefault();
+          navigate(e.key.slice(5).toLowerCase() as "left");
+          return;
+      }
+    }
+    // typing starts editing the selected node/shape with that character (like a spreadsheet cell)
     if (sel && e.key.length === 1 && !e.nativeEvent.isComposing) {
       e.preventDefault();
       startEdit(sel, e.key);
     }
   };
 
-  // ---------- pointer: pan, pinch, select, drag to move ----------
+  // ---------- pointer: pan, pinch, select, move, resize, connect ----------
   const gesture = useRef<{
     pointers: Map<number, { x: number; y: number }>;
     pan?: { sx: number; sy: number; vx: number; vy: number; moved: boolean };
     pinch?: { d: number; mx: number; my: number; v: View };
     node?: { id: string; sx: number; sy: number; moved: boolean; wasSelected: boolean };
+    shape?: { id: string; sx: number; sy: number; orig: Rect; moved: boolean; wasSelected: boolean };
+    resize?: { id: string; handle: Handle; sx: number; sy: number; orig: Rect };
+    link?: { from: string; sx: number; sy: number; moved: boolean };
     lastTap?: { id: string; at: number };
   }>({ pointers: new Map() });
 
@@ -467,6 +660,21 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
   const toMap = (x: number, y: number) => {
     const v = viewRef.current;
     return { x: (x - v.x) / v.k, y: (y - v.y) / v.k };
+  };
+
+  /** The shape (front-most first) or node under a map point. */
+  const itemAt = (pt: { x: number; y: number }, except?: string): string | null => {
+    for (let i = shapes.length - 1; i >= 0; i--) {
+      const s = shapes[i]!;
+      if (s.id === except) continue;
+      const b = boxOf(s.id);
+      if (b && hitBox(b, pt, 6)) return s.id;
+    }
+    for (const p of layout.placed.values()) {
+      if (p.id === except) continue;
+      if (Math.abs(pt.x - p.x) <= p.w / 2 + 6 && Math.abs(pt.y - p.y) <= p.h / 2 + 6) return p.id;
+    }
+    return null;
   };
 
   const dropAt = (id: string, sx: number, sy: number): Drop => {
@@ -496,28 +704,36 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
 
   const doDrop = async (id: string, drop: Drop) => {
     if (!drop) return;
-    if (drop.kind === "side") return move(id, { parentId: layout.rootId, order: drop.order, side: drop.side });
+    const n = byId.get(id);
+    if (!n) return;
+    if (drop.kind === "side") return change(id, { parentId: layout.rootId, order: drop.order, side: drop.side });
     const target = drop.target;
     if (drop.kind === "child") {
       if (!canReparent(nodes, id, target)) return;
-      const list = (kids.get(target) ?? []).filter((n) => n.id !== id);
+      const list = (kids.get(target) ?? []).filter((x) => x.id !== id);
       if (byId.get(target)?.collapsed) await patchNode(target, { collapsed: false });
-      return move(id, { parentId: target, order: orderBetween(list[list.length - 1]?.order, undefined), side: null });
+      return change(id, { parentId: target, order: orderBetween(list[list.length - 1]?.order, undefined), side: null });
     }
     const pid = parentOf.get(target);
     if (!pid || !canReparent(nodes, id, pid)) return;
-    const list = (kids.get(pid) ?? []).filter((n) => n.id !== id);
-    const i = list.findIndex((n) => n.id === target);
+    const list = (kids.get(pid) ?? []).filter((x) => x.id !== id);
+    const i = list.findIndex((x) => x.id === target);
     const order = drop.kind === "before" ? orderBetween(list[i - 1]?.order, list[i]!.order) : orderBetween(list[i]!.order, list[i + 1]?.order);
     const side = pid === layout.rootId ? sideOf(layout, target) : null;
-    return move(id, { parentId: pid, order, side });
+    return change(id, { parentId: pid, order, side });
+  };
+
+  /** Starts an arrow from an item: it follows the pointer until it is dropped on another item. */
+  const beginLink = (from: string, at: { x: number; y: number }) => {
+    setSelected(null);
+    setMenu(null);
+    setLinkDraft({ from, ...toMap(at.x, at.y), over: null });
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const target = e.target as Element;
     if (target.closest(".mm-editing, .mm-ui")) return;
     if (editing) finishEdit();
-    setPalette(false);
     setMenu(null);
     const toggle = target.closest<HTMLElement>("[data-toggle]");
     if (toggle) {
@@ -533,9 +749,67 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     if (g.pointers.size === 2) {
       const [a, b] = [...g.pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
       g.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, v: viewRef.current };
-      g.pan = undefined;
-      g.node = undefined;
+      g.pan = g.node = g.shape = g.resize = g.link = undefined;
       setDrag(null);
+      setLive(null);
+      return;
+    }
+    const mp = toMap(p.x, p.y);
+
+    // second click of a click-to-connect arrow
+    if (linkDraft && !g.link) {
+      const over = itemAt(mp, linkDraft.from);
+      if (over) addLink(linkDraft.from, over);
+      setLinkDraft(null);
+      if (tool === "link") setTool("select");
+      return;
+    }
+    const handle = target.closest<HTMLElement>("[data-handle]");
+    if (handle) {
+      const id = handle.dataset.for!;
+      const s = itemById.get(id);
+      if (s?.kind === "shape") g.resize = { id, handle: handle.dataset.handle as Handle, sx: p.x, sy: p.y, orig: shapeRect(s) };
+      return;
+    }
+    const dot = target.closest<HTMLElement>("[data-connect]");
+    if (dot) {
+      g.link = { from: dot.dataset.connect!, sx: p.x, sy: p.y, moved: false };
+      beginLink(dot.dataset.connect!, p);
+      return;
+    }
+    if (tool === "link") {
+      const from = itemAt(mp);
+      if (from) {
+        g.link = { from, sx: p.x, sy: p.y, moved: false };
+        beginLink(from, p);
+      } else {
+        g.pan = { sx: p.x, sy: p.y, vx: viewRef.current.x, vy: viewRef.current.y, moved: false };
+      }
+      return;
+    }
+    if (tool !== "select") {
+      e.preventDefault(); // keep the browser from moving focus back to the canvas after the shape opens for typing
+      addShape(tool, mp);
+      setTool("select");
+      return;
+    }
+    const linkEl = target.closest<SVGElement>("[data-link]");
+    if (linkEl) {
+      const id = linkEl.dataset.link!;
+      const now = Date.now();
+      if (selected === id || (g.lastTap?.id === id && now - g.lastTap.at < 350)) startEdit(id);
+      else setSelected(id);
+      g.lastTap = { id, at: now };
+      return;
+    }
+    const shapeEl = target.closest<HTMLElement>("[data-shape]");
+    if (shapeEl) {
+      const id = shapeEl.dataset.shape!;
+      const s = itemById.get(id);
+      if (s?.kind === "shape") {
+        g.shape = { id, sx: p.x, sy: p.y, orig: shapeRect(s), moved: false, wasSelected: selected === id };
+        setSelected(id);
+      }
       return;
     }
     const nodeEl = target.closest<HTMLElement>("[data-node]");
@@ -550,8 +824,15 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
-    if (!g.pointers.has(e.pointerId)) return;
     const p = local(e);
+    if (!g.pointers.has(e.pointerId)) {
+      // click-to-connect: the arrow follows the (hovering) mouse
+      if (linkDraft) {
+        const mp = toMap(p.x, p.y);
+        setLinkDraft({ ...linkDraft, ...mp, over: itemAt(mp, linkDraft.from) });
+      }
+      return;
+    }
     g.pointers.set(e.pointerId, p);
     if (g.pinch && g.pointers.size >= 2) {
       const [a, b] = [...g.pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
@@ -563,7 +844,20 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
       setView({ k, x: mx - ((g.pinch.mx - s.x) * k) / s.k, y: my - ((g.pinch.my - s.y) * k) / s.k });
       return;
     }
-    if (g.pan) {
+    const k = viewRef.current.k;
+    if (g.resize) {
+      const r = resizeBox(g.resize.orig, g.resize.handle, (p.x - g.resize.sx) / k, (p.y - g.resize.sy) / k);
+      setLive({ id: g.resize.id, ...r });
+    } else if (g.link) {
+      if (Math.hypot(p.x - g.link.sx, p.y - g.link.sy) > 6) g.link.moved = true;
+      const mp = toMap(p.x, p.y);
+      setLinkDraft({ from: g.link.from, ...mp, over: itemAt(mp, g.link.from) });
+    } else if (g.shape) {
+      if (!g.shape.moved && Math.hypot(p.x - g.shape.sx, p.y - g.shape.sy) < 4) return;
+      g.shape.moved = true;
+      const o = g.shape.orig;
+      setLive({ id: g.shape.id, w: o.w, h: o.h, x: Math.round(o.x + (p.x - g.shape.sx) / k), y: Math.round(o.y + (p.y - g.shape.sy) / k) });
+    } else if (g.pan) {
       if (Math.hypot(p.x - g.pan.sx, p.y - g.pan.sy) > 3) g.pan.moved = true;
       setView((v) => ({ ...v, x: g.pan!.vx + p.x - g.pan!.sx, y: g.pan!.vy + p.y - g.pan!.sy }));
     } else if (g.node) {
@@ -579,21 +873,58 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     }
   };
 
+  const commitRect = (id: string, r: Rect) => {
+    const s = itemById.get(id);
+    if (s?.kind !== "shape") return;
+    const fields: NodePatch = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) };
+    setOptim((m) => new Map(m).set(id, { ...m.get(id), ...fields }));
+    setLive(null);
+    void change(id, fields);
+  };
+
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g.pointers.has(e.pointerId)) return;
     g.pointers.delete(e.pointerId);
+    const cancelled = e.type !== "pointerup";
     if (g.pinch) {
       if (g.pointers.size < 2) g.pinch = undefined;
       return;
     }
-    if (g.node) {
+    if (g.resize) {
+      const r = g.resize;
+      g.resize = undefined;
+      if (live?.id === r.id && !cancelled) commitRect(r.id, live);
+      else setLive(null);
+    } else if (g.link) {
+      const l = g.link;
+      g.link = undefined;
+      const over = itemAt(toMap(local(e).x, local(e).y), l.from);
+      if (l.moved || cancelled) {
+        if (over && !cancelled) addLink(l.from, over);
+        setLinkDraft(null);
+        if (tool === "link") setTool("select");
+      }
+      // a click (no drag) on the source leaves the arrow following the pointer until the next click
+    } else if (g.shape) {
+      const s = g.shape;
+      g.shape = undefined;
+      if (s.moved) {
+        if (live?.id === s.id && !cancelled) commitRect(s.id, live);
+        else setLive(null);
+      } else {
+        const now = Date.now();
+        const dbl = g.lastTap && g.lastTap.id === s.id && now - g.lastTap.at < 350;
+        g.lastTap = { id: s.id, at: now };
+        if (s.wasSelected || dbl) startEdit(s.id);
+      }
+    } else if (g.node) {
       const n = g.node;
       g.node = undefined;
       if (n.moved) {
         const d = drag;
         setDrag(null);
-        if (d && e.type === "pointerup") void doDrop(n.id, dropAt(n.id, local(e).x, local(e).y));
+        if (d && !cancelled) void doDrop(n.id, dropAt(n.id, local(e).x, local(e).y));
       } else {
         const now = Date.now();
         const dbl = g.lastTap && g.lastTap.id === n.id && now - g.lastTap.at < 350;
@@ -626,19 +957,23 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
     return () => el.removeEventListener("wheel", onWheel);
   }, [zoomAt]);
 
-  // a node that disappeared (deleted here or on another device) cannot stay selected
+  // something that disappeared (deleted here or on another device) cannot stay selected
   useEffect(() => {
-    if (selected && !byId.has(selected)) setSelected(null);
-    if (editing && !byId.has(editing.id)) setEditing(null);
-  }, [byId, selected, editing]);
+    if (selected && !byId.has(selected) && !itemById.has(selected)) setSelected(null);
+    if (editing && !byId.has(editing.id) && !itemById.has(editing.id)) setEditing(null);
+  }, [byId, itemById, selected, editing]);
 
+  const markdown = () => {
+    const notes = shapes.filter((s) => s.text.trim()).map((s) => `- ${s.text.replace(/\s*\n\s*/g, " ").trim()}`);
+    return mindMapToMarkdown(nodes) + (notes.length ? `\n## ${t("mm.boardNotes")}\n\n${notes.join("\n")}\n` : "");
+  };
   const exportMd = () => {
-    download(`${(title || "mind-map").replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "mind-map"}.md`, "text/markdown", mindMapToMarkdown(nodes));
+    download(`${(title || "mind-map").replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "mind-map"}.md`, "text/markdown", markdown());
     setMenu(null);
   };
   const copyOutline = async () => {
     try {
-      await navigator.clipboard.writeText(mindMapToMarkdown(nodes));
+      await navigator.clipboard.writeText(markdown());
       setToast(t("mm.copied"));
     } catch {
       setToast(t("mm.copyFailed"));
@@ -647,16 +982,95 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
   };
 
   // ---------- render ----------
-  const sel = selected ? byId.get(selected) : undefined;
+  const selNode = selected ? byId.get(selected) : undefined;
   const selPlaced = selected ? layout.placed.get(selected) : undefined;
+  const selItem = selected ? itemById.get(selected) : undefined;
   const dragged = drag ? new Set(subtreeIds(nodes, drag.id)) : null;
   const hasKids = (id: string) => (kids.get(id)?.length ?? 0) > 0;
+  const linkTarget = linkDraft?.over ?? null;
+
+  // arrows: computed in map coordinates, drawn in an SVG just big enough to hold them
+  const drawn = links
+    .map((l) => {
+      const a = boxOf(l.fromId), b = boxOf(l.toId);
+      const ends = a && b ? linkEnds(a, b) : null;
+      return ends ? { l, ...ends } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x != null);
+  let draft: { x1: number; y1: number; x2: number; y2: number } | null = null;
+  if (linkDraft) {
+    const a = boxOf(linkDraft.from);
+    const overBox = linkTarget ? boxOf(linkTarget) : null;
+    if (a) {
+      const end = overBox ? boundaryPoint(overBox, a, 4) : { x: linkDraft.x, y: linkDraft.y };
+      const s = boundaryPoint(a, end, 4);
+      draft = { x1: s.x, y1: s.y, x2: end.x, y2: end.y };
+    }
+  }
+  const svgBox = (() => {
+    const segs = [...drawn, ...(draft ? [draft] : [])];
+    if (!segs.length) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of segs) {
+      minX = Math.min(minX, s.x1, s.x2); maxX = Math.max(maxX, s.x1, s.x2);
+      minY = Math.min(minY, s.y1, s.y2); maxY = Math.max(maxY, s.y1, s.y2);
+    }
+    const pad = 30;
+    return { x: minX - pad, y: minY - pad, w: maxX - minX + pad * 2, h: maxY - minY + pad * 2 };
+  })();
+
+  const editable = (id: string, placeholder: string) => (
+    <div
+      ref={editRef}
+      className="mm-text"
+      contentEditable="plaintext-only"
+      suppressContentEditableWarning
+      role="textbox"
+      aria-label={t("mm.nodeText")}
+      onKeyDown={onEditKey}
+      onInput={(e) => {
+        liveText.current = e.currentTarget.innerText;
+        measure();
+      }}
+      onBlur={() => finishEdit()}
+      data-placeholder={placeholder}
+      data-for={id}
+    />
+  );
+  const regEl = (id: string) => (el: HTMLDivElement | null) => {
+    if (el) nodeEls.current.set(id, el);
+    else nodeEls.current.delete(id);
+  };
+
+  const fontMenu = (fontFamily: FontId | null | undefined, fontSize: number | null | undefined, id: string, defaultSize: number) => (
+    <div className="mm-menu mm-fontmenu">
+      <div className="mm-fonts">
+        {FONTS.map((f) => (
+          <button key={f} className={(fontFamily ?? "sans") === f ? "on" : ""} style={{ fontFamily: FONT_CSS[f] }} onClick={() => void change(id, { fontFamily: f === "sans" ? null : f })}>
+            {t(`mm.fonts.${f}`)}
+          </button>
+        ))}
+      </div>
+      <div className="mm-size">
+        <button className="mm-icon" aria-label={t("mm.smaller")} onClick={() => void change(id, { fontSize: clampFont((fontSize ?? defaultSize) - 2) })}><Icon name="minus" size={18} /></button>
+        <span className="mm-size-v">{fontSize ?? defaultSize}</span>
+        <button className="mm-icon" aria-label={t("mm.bigger")} onClick={() => void change(id, { fontSize: clampFont((fontSize ?? defaultSize) + 2) })}><Icon name="plus" size={18} /></button>
+      </div>
+      <div className="mm-size-presets">
+        {FONT_SIZES.map((s) => (
+          <button key={s} className={(fontSize ?? defaultSize) === s ? "on" : ""} onClick={() => void change(id, { fontSize: s })}>{s}</button>
+        ))}
+        <button className={fontSize == null ? "on" : ""} onClick={() => void change(id, { fontSize: null })}>{t("mm.auto")}</button>
+      </div>
+    </div>
+  );
+  const nodeDefaultSize = (p?: Placed) => (p?.depth === 0 ? 18 : p?.depth === 1 ? 15 : 14);
 
   return (
-    <div className="mm-editor">
+    <div className="mm-editor" onKeyDown={(e) => e.key === "Escape" && menu && (setMenu(null), canvasRef.current?.focus())}>
       <div
         ref={canvasRef}
-        className={`mm-canvas${drag ? " dragging" : ""}`}
+        className={`mm-canvas${drag ? " dragging" : ""}${tool !== "select" || linkDraft ? " placing" : ""}`}
         tabIndex={0}
         aria-label={t("mm.canvas")}
         onKeyDown={onKey}
@@ -672,16 +1086,79 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
               const a = layout.placed.get(ed.from), b = layout.placed.get(ed.to);
               if (!a || !b || !sizes.has(ed.to)) return null;
               return (
-                <path
-                  key={ed.to}
-                  d={edgePath(a, b)}
-                  stroke={MIND_HEX[ed.color]}
-                  strokeWidth={a.depth === 0 ? 3 : 2}
-                  className={dragged?.has(ed.to) ? "ghosted" : undefined}
-                />
+                <path key={ed.to} d={edgePath(a, b)} stroke={MIND_HEX[ed.color]} strokeWidth={a.depth === 0 ? 3 : 2} className={dragged?.has(ed.to) ? "ghosted" : undefined} />
               );
             })}
           </svg>
+
+          {shapes.map((s) => {
+            const r = shapeRect(s);
+            const isEditing = editing?.id === s.id;
+            const isSel = selected === s.id;
+            const style: CSSProperties & Record<string, string | number> = {
+              left: r.x - r.w / 2, top: r.y - r.h / 2, width: r.w, minHeight: r.h, zIndex: 1,
+              "--c": SHAPE_HEX[s.color], "--paper": STICKY_HEX[s.color],
+              ...textStyle(s.fontFamily, s.fontSize),
+            };
+            return (
+              <div
+                key={s.id}
+                data-shape={s.id}
+                ref={regEl(s.id)}
+                className={["mm-shape", `sh-${s.shape}`, isSel ? "selected" : "", isEditing ? "mm-editing" : "", linkTarget === s.id ? "link-target" : ""].filter(Boolean).join(" ")}
+                style={style}
+              >
+                {s.shape === "diamond" && (
+                  <svg className="mm-diamond" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="50,1.5 98.5,50 50,98.5 1.5,50" vectorEffect="non-scaling-stroke" /></svg>
+                )}
+                {isEditing ? editable(s.id, t(s.shape === "sticky" ? "mm.stickyPlaceholder" : "mm.shapePlaceholder")) : <div className="mm-text">{s.text}</div>}
+                {isSel && !isEditing && (
+                  <>
+                    {(["nw", "ne", "sw", "se"] as const).map((h) => <span key={h} className={`mm-handle ${h}`} data-handle={h} data-for={s.id} />)}
+                    {(["n", "e", "s", "w"] as const).map((d) => <span key={d} className={`mm-connect ${d}`} data-connect={s.id} title={t("mm.connect")} />)}
+                  </>
+                )}
+              </div>
+            );
+          })}
+
+          {svgBox && (
+            <svg className="mm-links" style={{ left: svgBox.x, top: svgBox.y }} width={svgBox.w} height={svgBox.h} aria-hidden="true">
+              <g transform={`translate(${-svgBox.x} ${-svgBox.y})`}>
+                {drawn.map(({ l, x1, y1, x2, y2 }) => {
+                  const c = l.color ? SHAPE_HEX[l.color] : LINK_DEFAULT;
+                  const isSel = selected === l.id;
+                  return (
+                    <g key={l.id} className={isSel ? "selected" : undefined}>
+                      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth={isSel ? 3 : 2} strokeDasharray={l.dashed ? "8 7" : undefined} strokeLinecap="round" />
+                      {l.arrow !== "none" && <polygon points={arrowHead(x1, y1, x2, y2)} fill={c} />}
+                      {l.arrow === "both" && <polygon points={arrowHead(x2, y2, x1, y1)} fill={c} />}
+                      <line className="mm-link-hit" data-link={l.id} x1={x1} y1={y1} x2={x2} y2={y2} />
+                    </g>
+                  );
+                })}
+                {draft && (
+                  <g className="mm-link-draft">
+                    <line x1={draft.x1} y1={draft.y1} x2={draft.x2} y2={draft.y2} />
+                    <polygon points={arrowHead(draft.x1, draft.y1, draft.x2, draft.y2)} />
+                  </g>
+                )}
+              </g>
+            </svg>
+          )}
+
+          {drawn.map(({ l, x1, y1, x2, y2 }) =>
+            l.text || editing?.id === l.id ? (
+              <div
+                key={`lbl-${l.id}`}
+                className={`mm-link-label${editing?.id === l.id ? " mm-editing" : ""}${selected === l.id ? " selected" : ""}`}
+                style={{ left: (x1 + x2) / 2, top: (y1 + y2) / 2, ["--c" as string]: l.color ? SHAPE_HEX[l.color] : LINK_DEFAULT }}
+              >
+                {editing?.id === l.id ? editable(l.id, t("mm.labelPlaceholder")) : <div className="mm-text" data-link={l.id}>{l.text}</div>}
+              </div>
+            ) : null,
+          )}
+
           {nodes.map((n) => {
             const p = layout.placed.get(n.id);
             if (!p) return null;
@@ -694,45 +1171,20 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
               isEditing ? "mm-editing" : "",
               dragged?.has(n.id) ? "ghosted" : "",
               drop ? `drop-${drop}` : "",
+              linkTarget === n.id ? "link-target" : "",
               !sizes.has(n.id) ? "unmeasured" : "",
             ].filter(Boolean).join(" ");
             return (
               <div
                 key={n.id}
                 data-node={n.id}
-                ref={(el) => {
-                  if (el) nodeEls.current.set(n.id, el);
-                  else nodeEls.current.delete(n.id);
-                }}
+                ref={regEl(n.id)}
                 className={cls}
-                style={{ left: p.x - p.w / 2, top: p.y - p.h / 2, ["--c" as string]: MIND_HEX[p.color] }}
+                style={{ left: p.x - p.w / 2, top: p.y - p.h / 2, ["--c" as string]: MIND_HEX[p.color], ...textStyle(n.fontFamily, n.fontSize) }}
               >
-                {isEditing ? (
-                  <div
-                    ref={editRef}
-                    className="mm-text"
-                    contentEditable="plaintext-only"
-                    suppressContentEditableWarning
-                    role="textbox"
-                    aria-label={t("mm.nodeText")}
-                    onKeyDown={onEditKey}
-                    onInput={(e) => {
-                      liveText.current = e.currentTarget.innerText;
-                      measure();
-                    }}
-                    onBlur={() => finishEdit()}
-                    data-placeholder={t("mm.placeholder")}
-                  />
-                ) : (
-                  <div className="mm-text">{n.text || <span className="mm-empty">{t("mm.untitled")}</span>}</div>
-                )}
+                {isEditing ? editable(n.id, t("mm.placeholder")) : <div className="mm-text">{n.text || <span className="mm-empty">{t("mm.untitled")}</span>}</div>}
                 {hasKids(n.id) && (n.collapsed || selected === n.id) && (
-                  <button
-                    type="button"
-                    className={`mm-toggle ${p.dir === -1 ? "left" : "right"}${n.collapsed ? " closed" : ""}`}
-                    data-toggle={n.id}
-                    aria-label={n.collapsed ? t("mm.expand") : t("mm.collapse")}
-                  >
+                  <button type="button" className={`mm-toggle ${p.dir === -1 ? "left" : "right"}${n.collapsed ? " closed" : ""}`} data-toggle={n.id} aria-label={n.collapsed ? t("mm.expand") : t("mm.collapse")}>
                     {n.collapsed ? p.childCount : "–"}
                   </button>
                 )}
@@ -773,7 +1225,7 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
           <button className="mm-icon" onClick={() => setMenu(menu === "help" ? null : "help")} aria-label={t("mm.shortcuts")} aria-expanded={menu === "help"}>?</button>
           {menu === "help" && (
             <div className="mm-menu mm-help">
-              {(["tab", "enter", "type", "f2", "space", "del", "arrows", "drag", "undo", "zoom", "fit"] as const).map((k) => (
+              {(["tab", "enter", "type", "f2", "space", "del", "arrows", "drag", "shapes", "connect", "undo", "zoom", "fit"] as const).map((k) => (
                 <div key={k} className="mm-help-row"><kbd>{t(`mm.keys.${k}.k`)}</kbd><span>{t(`mm.keys.${k}.d`)}</span></div>
               ))}
             </div>
@@ -781,58 +1233,157 @@ export function MindMapEditor({ mapId, title, nodes: stored }: { mapId: string; 
         </div>
       </header>
 
-      {sel && selPlaced && !editing && !drag && (
+      <div className="mm-ui mm-tools" role="toolbar" aria-label={t("mm.tools")}>
+        {TOOLS.map(({ tool: tl, icon }) => (
+          <button
+            key={tl}
+            className={`mm-icon${tool === tl ? " on" : ""}`}
+            aria-pressed={tool === tl}
+            aria-label={t(`mm.tool.${tl}`)}
+            title={t(`mm.tool.${tl}`)}
+            onClick={() => {
+              if (editing) finishEdit();
+              setLinkDraft(null);
+              setMenu(null);
+              setTool(tool === tl ? "select" : tl);
+            }}
+          >
+            <Icon name={icon} />
+          </button>
+        ))}
+      </div>
+
+      {(tool !== "select" || linkDraft) && !editing && (
+        <div className="mm-ui mm-hint" role="status">
+          {linkDraft ? t("mm.linkHint") : tool === "link" ? t("mm.linkStart") : t("mm.placeHint", { shape: t(`mm.tool.${tool}`) })}
+        </div>
+      )}
+
+      {selNode && selPlaced && !editing && !drag && !linkDraft && tool === "select" && (
         <div className="mm-ui mm-bar" role="toolbar" aria-label={t("mm.nodeTools")}>
-          <button className="mm-tool" onClick={() => void addChild(sel.id)} title={`${t("mm.addChild")} (Tab)`}><Icon name="addChild" /><span>{t("mm.addChild")}</span></button>
-          {sel.parentId != null && (
-            <button className="mm-tool" onClick={() => void addSibling(sel.id)} title={`${t("mm.addSibling")} (Enter)`}><Icon name="addSibling" /><span>{t("mm.addSibling")}</span></button>
+          <button className="mm-tool" onClick={() => void addChild(selNode.id)} title={`${t("mm.addChild")} (Tab)`}><Icon name="addChild" /><span>{t("mm.addChild")}</span></button>
+          {selNode.parentId != null && (
+            <button className="mm-tool" onClick={() => void addSibling(selNode.id)} title={`${t("mm.addSibling")} (Enter)`}><Icon name="addSibling" /><span>{t("mm.addSibling")}</span></button>
           )}
-          <button className="mm-tool" onClick={() => startEdit(sel.id)} title={`${t("mm.edit")} (F2)`}><Icon name="edit" /><span>{t("mm.edit")}</span></button>
+          <button className="mm-tool" onClick={() => startEdit(selNode.id)} title={`${t("mm.edit")} (F2)`}><Icon name="edit" /><span>{t("mm.edit")}</span></button>
           <div className="mm-menu-wrap">
-            <button className="mm-tool" onClick={() => setPalette(!palette)} aria-expanded={palette} title={t("mm.color")}>
+            <button className="mm-tool" onClick={() => setMenu(menu === "palette" ? null : "palette")} aria-expanded={menu === "palette"} title={t("mm.color")}>
               <span className="mm-swatch" style={{ background: MIND_HEX[selPlaced.color] }} /><span>{t("mm.color")}</span>
             </button>
-            {palette && (
+            {menu === "palette" && (
               <div className="mm-menu mm-palette">
-                {selPlaced.depth >= 2 && <button className={`mm-dot auto${sel.color == null ? " on" : ""}`} onClick={() => { void setColor(sel.id, null); setPalette(false); }} title={t("mm.autoColor")} aria-label={t("mm.autoColor")}>A</button>}
+                {selPlaced.depth >= 2 && <button className={`mm-dot auto${selNode.color == null ? " on" : ""}`} onClick={() => { void change(selNode.id, { color: null }); setMenu(null); }} title={t("mm.autoColor")} aria-label={t("mm.autoColor")}>A</button>}
                 {MIND_COLORS.map((c) => (
-                  <button key={c} className={`mm-dot${sel.color === c ? " on" : ""}`} style={{ background: MIND_HEX[c] }} aria-label={c} onClick={() => { void setColor(sel.id, c); setPalette(false); }} />
+                  <button key={c} className={`mm-dot${selNode.color === c ? " on" : ""}`} style={{ background: MIND_HEX[c] }} aria-label={c} onClick={() => { void change(selNode.id, { color: c }); setMenu(null); }} />
                 ))}
               </div>
             )}
           </div>
-          {hasKids(sel.id) && (
-            <button className="mm-tool" onClick={() => void toggleCollapse(sel.id)} title={`${sel.collapsed ? t("mm.expand") : t("mm.collapse")} (Space)`}>
-              <Icon name={sel.collapsed ? "expand" : "collapse"} /><span>{sel.collapsed ? t("mm.expand") : t("mm.collapse")}</span>
+          <div className="mm-menu-wrap">
+            <button className="mm-tool" onClick={() => setMenu(menu === "font" ? null : "font")} aria-expanded={menu === "font"} title={t("mm.font")}><Icon name="font" /><span>{t("mm.font")}</span></button>
+            {menu === "font" && fontMenu(selNode.fontFamily, selNode.fontSize, selNode.id, nodeDefaultSize(selPlaced))}
+          </div>
+          <button className="mm-tool hide-xs" onClick={(e) => beginLink(selNode.id, local(e))} title={t("mm.connect")}><Icon name="arrow" /><span>{t("mm.arrow")}</span></button>
+          {hasKids(selNode.id) && (
+            <button className="mm-tool hide-xs" onClick={() => void toggleCollapse(selNode.id)} title={`${selNode.collapsed ? t("mm.expand") : t("mm.collapse")} (Space)`}>
+              <Icon name={selNode.collapsed ? "expand" : "collapse"} /><span>{selNode.collapsed ? t("mm.expand") : t("mm.collapse")}</span>
             </button>
           )}
-          {sel.parentId != null && (
-            <button className="mm-tool danger" onClick={() => void remove(sel.id)} title={`${t("mm.delete")} (Del)`}><Icon name="trash" /><span>{t("mm.delete")}</span></button>
+          {selNode.parentId != null && (
+            <button className="mm-tool danger" onClick={() => void remove(selNode.id)} title={`${t("mm.delete")} (Del)`}><Icon name="trash" /><span>{t("mm.delete")}</span></button>
           )}
         </div>
       )}
 
-      {!sel && !editing && nodes.length <= 1 && <div className="mm-ui mm-hint">{t("mm.hint")}</div>}
+      {selItem?.kind === "shape" && !editing && !live && !linkDraft && tool === "select" && (
+        <div className="mm-ui mm-bar" role="toolbar" aria-label={t("mm.shapeTools")}>
+          <button className="mm-tool" onClick={() => startEdit(selItem.id)} title={`${t("mm.edit")} (Enter)`}><Icon name="edit" /><span>{t("mm.edit")}</span></button>
+          <div className="mm-menu-wrap">
+            <button className="mm-tool" onClick={() => setMenu(menu === "palette" ? null : "palette")} aria-expanded={menu === "palette"} title={t("mm.color")}>
+              <span className="mm-swatch" style={{ background: selItem.shape === "sticky" ? STICKY_HEX[selItem.color] : SHAPE_HEX[selItem.color] }} /><span>{t("mm.color")}</span>
+            </button>
+            {menu === "palette" && (
+              <div className="mm-menu mm-palette">
+                {SHAPE_COLORS.map((c) => (
+                  <button key={c} className={`mm-dot${selItem.color === c ? " on" : ""}`} style={{ background: selItem.shape === "sticky" ? STICKY_HEX[c] : SHAPE_HEX[c] }} aria-label={c} onClick={() => { void change(selItem.id, { color: c }); setMenu(null); }} />
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="mm-menu-wrap">
+            <button className="mm-tool" onClick={() => setMenu(menu === "font" ? null : "font")} aria-expanded={menu === "font"} title={t("mm.font")}><Icon name="font" /><span>{t("mm.font")}</span></button>
+            {menu === "font" && fontMenu(selItem.fontFamily, selItem.fontSize, selItem.id, selItem.shape === "text" ? 18 : 16)}
+          </div>
+          <button className="mm-tool" onClick={(e) => beginLink(selItem.id, local(e))} title={t("mm.connect")}><Icon name="arrow" /><span>{t("mm.arrow")}</span></button>
+          <button className="mm-tool hide-xs" onClick={() => void change(selItem.id, { z: topZ() })} title={t("mm.front")}><Icon name="arrowUp" /><span>{t("mm.front")}</span></button>
+          <button className="mm-tool hide-xs" onClick={() => duplicateShape(selItem.id)} title={`${t("mm.duplicate")} (⌘D)`}><Icon name="copy" /><span>{t("mm.duplicate")}</span></button>
+          <button className="mm-tool danger" onClick={() => void remove(selItem.id)} title={`${t("mm.delete")} (Del)`}><Icon name="trash" /><span>{t("mm.delete")}</span></button>
+        </div>
+      )}
+
+      {selItem?.kind === "link" && !editing && !linkDraft && tool === "select" && (
+        <div className="mm-ui mm-bar" role="toolbar" aria-label={t("mm.arrowTools")}>
+          <button className="mm-tool" onClick={() => startEdit(selItem.id)}><Icon name="text" /><span>{t("mm.label")}</span></button>
+          <div className="mm-menu-wrap">
+            <button className="mm-tool" onClick={() => setMenu(menu === "palette" ? null : "palette")} aria-expanded={menu === "palette"} title={t("mm.color")}>
+              <span className="mm-swatch" style={{ background: selItem.color ? SHAPE_HEX[selItem.color] : LINK_DEFAULT }} /><span>{t("mm.color")}</span>
+            </button>
+            {menu === "palette" && (
+              <div className="mm-menu mm-palette">
+                {SHAPE_COLORS.map((c) => (
+                  <button key={c} className={`mm-dot${selItem.color === c ? " on" : ""}`} style={{ background: SHAPE_HEX[c] }} aria-label={c} onClick={() => { void change(selItem.id, { color: c }); setMenu(null); }} />
+                ))}
+              </div>
+            )}
+          </div>
+          <button
+            className="mm-tool"
+            onClick={() => void change(selItem.id, { arrow: ARROWS[(ARROWS.indexOf(selItem.arrow) + 1) % ARROWS.length] as ArrowStyle })}
+            title={t("mm.arrowEnds")}
+          >
+            <span className="mm-arrowstyle">{selItem.arrow === "end" ? "→" : selItem.arrow === "both" ? "↔" : "—"}</span><span>{t("mm.arrowEnds")}</span>
+          </button>
+          <button className={`mm-tool${selItem.dashed ? " on" : ""}`} onClick={() => void change(selItem.id, { dashed: !selItem.dashed })} aria-pressed={selItem.dashed}><Icon name="dashed" /><span>{t("mm.dashed")}</span></button>
+          <button className="mm-tool danger" onClick={() => void remove(selItem.id)}><Icon name="trash" /><span>{t("mm.delete")}</span></button>
+        </div>
+      )}
+
+      {!selected && !editing && tool === "select" && !linkDraft && nodes.length <= 1 && !items.length && <div className="mm-ui mm-hint">{t("mm.hint")}</div>}
       {toast && <div className="mm-ui mm-toast" role="status">{toast}</div>}
     </div>
   );
 }
 
 /** Small static preview of a map for the list (estimated node sizes, no measuring). */
-export function MindMapPreview({ nodes }: { nodes: MindNode[] }) {
+export function MindMapPreview({ nodes, shapes = [] }: { nodes: MindNode[]; shapes?: BoardShape[] }) {
   const lay = useMemo(() => {
     const sizes = new Map(nodes.map((n) => [n.id, { w: Math.min(220, 28 + n.text.length * 7.2), h: n.parentId == null ? 44 : 30 }]));
     return layoutMindMap(nodes, sizes);
   }, [nodes]);
   const root = findRoot(nodes);
-  if (!root) return <div className="mm-preview empty" />;
-  const { minX, minY, maxX, maxY } = lay.bounds;
+  if (!root && !shapes.length) return <div className="mm-preview empty" />;
+  const b = { ...lay.bounds };
+  for (const s of shapes) {
+    b.minX = Math.min(b.minX, s.x - s.w / 2); b.maxX = Math.max(b.maxX, s.x + s.w / 2);
+    b.minY = Math.min(b.minY, s.y - s.h / 2); b.maxY = Math.max(b.maxY, s.y + s.h / 2);
+  }
   const pad = 20;
   return (
-    <svg className="mm-preview" viewBox={`${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <svg className="mm-preview" viewBox={`${b.minX - pad} ${b.minY - pad} ${b.maxX - b.minX + pad * 2} ${b.maxY - b.minY + pad * 2}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      {shapes.map((s) =>
+        s.shape === "ellipse" ? (
+          <ellipse key={s.id} cx={s.x} cy={s.y} rx={s.w / 2} ry={s.h / 2} fill={`${SHAPE_HEX[s.color]}33`} stroke={SHAPE_HEX[s.color]} strokeWidth={3} />
+        ) : s.shape === "diamond" ? (
+          <polygon key={s.id} points={`${s.x},${s.y - s.h / 2} ${s.x + s.w / 2},${s.y} ${s.x},${s.y + s.h / 2} ${s.x - s.w / 2},${s.y}`} fill={`${SHAPE_HEX[s.color]}33`} stroke={SHAPE_HEX[s.color]} strokeWidth={3} />
+        ) : (
+          <rect key={s.id} x={s.x - s.w / 2} y={s.y - s.h / 2} width={s.w} height={s.h} rx={s.shape === "round" ? 18 : 4}
+            fill={s.shape === "sticky" ? STICKY_HEX[s.color] : s.shape === "text" ? "none" : `${SHAPE_HEX[s.color]}33`}
+            stroke={s.shape === "sticky" || s.shape === "text" ? "none" : SHAPE_HEX[s.color]} strokeWidth={3} />
+        ),
+      )}
       {lay.edges.map((e) => {
-        const a = lay.placed.get(e.from), b = lay.placed.get(e.to);
-        return a && b ? <path key={e.to} d={edgePath(a, b)} stroke={MIND_HEX[e.color]} strokeWidth={a.depth === 0 ? 5 : 3.5} fill="none" opacity={0.85} /> : null;
+        const a = lay.placed.get(e.from), bb = lay.placed.get(e.to);
+        return a && bb ? <path key={e.to} d={edgePath(a, bb)} stroke={MIND_HEX[e.color]} strokeWidth={a.depth === 0 ? 5 : 3.5} fill="none" opacity={0.85} /> : null;
       })}
       {[...lay.placed.values()].map((p) => (
         <rect key={p.id} x={p.x - p.w / 2} y={p.y - p.h / 2} width={p.w} height={p.h} rx={p.h / 2}
