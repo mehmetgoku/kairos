@@ -72,7 +72,10 @@
     "sessionNoteTitle": "Seans bitti. Neler yaptın?",
     "sessionNotePlaceholder": "Bu seans hakkında birkaç kelime…",
     "sessionNoteSave": "Notu kaydet",
-    "sessionNoteSkip": "Atla"
+    "sessionNoteSkip": "Atla",
+    "editDuration": "Süreyi değiştirmek için tıkla",
+    "editLocked": "Süreyi değiştirmek için zamanlayıcıyı durdur",
+    "editRange": "{{min}}–{{max}} dakika. Kaydetmek için Enter"
   },
   "tasks": {
     "newPlaceholder": "Görev ekle…",

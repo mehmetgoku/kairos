@@ -504,3 +504,15 @@ dialog.confirm::backdrop { background: rgba(2, 6, 23, 0.6); backdrop-filter: blu
 .btn.danger-solid { color: #fff; border-color: transparent; background: linear-gradient(135deg, #fb7185, #e11d48); box-shadow: 0 10px 24px -10px rgba(225, 29, 72, 0.7); }
 .btn.danger-solid:hover { filter: brightness(1.08); }
 @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+
+/* ---------- click-to-edit clock ---------- */
+.clock-btn { position: relative; display: inline-block; font: inherit; color: inherit; background: none; border: 0; padding: 0 10px; border-radius: 16px; cursor: pointer; transition: background 0.18s var(--ease); }
+.clock-btn:not(.locked):hover { background: rgba(255, 255, 255, 0.06); }
+.clock-btn.locked { cursor: default; }
+.clock-btn .clock-pen { position: absolute; right: -4px; top: 6px; color: var(--accent-2); opacity: 0; transition: opacity 0.18s var(--ease); }
+.clock-btn:not(.locked):hover .clock-pen, .clock-btn:focus-visible .clock-pen { opacity: 0.85; }
+.clock-edit { position: relative; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.clock-edit input { width: 3.2ch; padding: 0 !important; min-height: 0 !important; font: inherit; font-size: 4.1rem; font-weight: 640; letter-spacing: -0.045em; text-align: center; font-variant-numeric: tabular-nums; color: var(--text); background: transparent !important; border: 0 !important; border-bottom: 3px solid var(--accent) !important; border-radius: 0 !important; box-shadow: none !important; }
+.clock-unit { font-size: 1.1rem; font-weight: 600; color: var(--muted); }
+.clock-hint { position: absolute; top: calc(100% + 6px); left: 0; right: 0; font-size: 0.72rem; color: var(--faint); text-align: center; white-space: nowrap; }
+@media (max-width: 700px) { .clock-edit input { font-size: 3.5rem; } }

@@ -6,8 +6,10 @@ import { db, timer } from "../data";
 import { useTasks } from "../data/tasks";
 import { dayStartFromRow } from "../lib/prefs";
 import { addNote } from "../data/notes";
+import { ClockEditor } from "../components/ClockEditor";
 import { Icon } from "../components/Icon";
 import { APP_NAME } from "../lib/brand";
+import { DURATION_LIMITS, PHASE_DURATION_KEY, phaseMinutes } from "../lib/durations";
 
 const PHASES: Phase[] = ["focus", "short", "long"];
 const tzOffsetMin = () => -new Date().getTimezoneOffset();
@@ -77,7 +79,14 @@ export function Timer() {
 
       <div className={`dial phase-${state.phase}`} style={{ ["--p" as string]: `${ring * 360}deg` }}>
         <div className="dial-inner">
-          <div className="clock" aria-live="off">{clock}</div>
+          <ClockEditor
+            clock={clock}
+            minutes={phaseMinutes(cfg, state.phase)}
+            min={DURATION_LIMITS[PHASE_DURATION_KEY[state.phase]][0]}
+            max={DURATION_LIMITS[PHASE_DURATION_KEY[state.phase]][1]}
+            editable={idle}
+            onCommit={(m) => void timer.applyConfig({ ...cfg, [PHASE_DURATION_KEY[state.phase]]: m })}
+          />
           <div className="muted">{t(`timer.status.${state.status}`)}</div>
         </div>
       </div>

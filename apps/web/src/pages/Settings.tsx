@@ -7,13 +7,14 @@ import { SyncSettings } from "../components/SyncSettings";
 import { TimeField } from "../components/TimeField";
 import { UpdateSettings } from "../components/UpdateSettings";
 import { repo, timer } from "../data";
+import { DURATION_LIMITS } from "../lib/durations";
 import { MAX_DAY_END_MIN, formatHm, getDayEndMinutes, setDayEndMinutes } from "../lib/prefs";
 
 type NumKey = "focusMin" | "shortMin" | "longMin" | "longEvery" | "dailyGoalMin";
 const NUMS: { key: NumKey; label: string; min: number; max: number }[] = [
-  { key: "focusMin", label: "settings.focusMin", min: 1, max: 180 },
-  { key: "shortMin", label: "settings.shortMin", min: 1, max: 60 },
-  { key: "longMin", label: "settings.longMin", min: 1, max: 120 },
+  { key: "focusMin", label: "settings.focusMin", min: DURATION_LIMITS.focusMin[0], max: DURATION_LIMITS.focusMin[1] },
+  { key: "shortMin", label: "settings.shortMin", min: DURATION_LIMITS.shortMin[0], max: DURATION_LIMITS.shortMin[1] },
+  { key: "longMin", label: "settings.longMin", min: DURATION_LIMITS.longMin[0], max: DURATION_LIMITS.longMin[1] },
   { key: "longEvery", label: "settings.longEvery", min: 2, max: 12 },
   { key: "dailyGoalMin", label: "settings.dailyGoal", min: 10, max: 960 },
 ];
