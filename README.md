@@ -121,6 +121,11 @@ gerekçeli tolerans günleri, zihin haritalarında Miro tarzı yapışkan notlar
 
 </details>
 
+## License
+
+Copyright © 2026 [@mehmetgoku](https://github.com/mehmetgoku). All rights reserved.
+The source is public so you can read it and learn from it; it is not licensed for reuse or redistribution.
+
 ---
 
 <sub>Built by [@mehmetgoku](https://github.com/mehmetgoku).</sub>
