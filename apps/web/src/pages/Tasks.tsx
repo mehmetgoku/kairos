@@ -17,6 +17,7 @@ import { Icon } from "../components/Icon";
 import { Stepper } from "../components/Stepper";
 import { timer } from "../data";
 import { useNotes } from "../data/notes";
+import { DateField } from "../components/DateField";
 import { addProject, addTask, allSessions, deleteTask, todayStr, toggleTask, useProjects, useTasks } from "../data/tasks";
 
 const VIEWS: TaskView[] = ["today", "upcoming", "inbox", "done"];
@@ -37,7 +38,9 @@ export function Tasks() {
   const [projectFilter, setProjectFilter] = useState<string | "all">("all");
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<Priority>(0);
-  const [due, setDue] = useState("");
+  /** null = not chosen yet: the date then follows the tab you are on (Today tab → due today). */
+  const [dueChoice, setDueChoice] = useState<string | null>(null);
+  const [dueBad, setDueBad] = useState(false);
   const [est, setEst] = useState<number | null>(null);
   const [repeat, setRepeat] = useState<Repeat>("none");
   const [project, setProject] = useState("");
@@ -46,6 +49,7 @@ export function Tasks() {
   const [subTitle, setSubTitle] = useState("");
 
   const today = todayStr();
+  const due = dueChoice ?? (view === "today" ? today : "");
   const all = tasks ?? [];
   const scoped = all.filter((x) => projectFilter === "all" || x.projectId === projectFilter);
   const counts = countByView(scoped.filter((x) => !x.parentId), today);
@@ -54,7 +58,10 @@ export function Tasks() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
+    // a half-typed date is reported next to the field instead of being silently dropped
+    const dateEl = (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>("input[type=date]");
+    if (dateEl?.validity.badInput) return setDueBad(true);
+    if (!title.trim() || dueBad) return;
     const dueDate = due || (repeat !== "none" ? today : null);
     await addTask({
       title,
@@ -67,6 +74,7 @@ export function Tasks() {
     setTitle("");
     setEst(null);
     setRepeat("none");
+    setDueChoice(null);
   }
 
   async function submitSub(e: React.FormEvent, parent: Task) {
@@ -135,10 +143,10 @@ export function Tasks() {
               ))}
             </div>
           </div>
-          <label className="fld">
+          <div className="fld">
             <span className="fld-l">{t("tasks.due")}</span>
-            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-          </label>
+            <DateField value={due} onChange={setDueChoice} today={today} incomplete={dueBad} onIncomplete={setDueBad} />
+          </div>
           <div className="fld">
             <span className="fld-l">{t("tasks.estimate")}</span>
             <Stepper value={est} onChange={setEst} min={1} max={30} label={t("tasks.estimate")} emptyLabel={t("tasks.estimateNone")} unit={<Icon name="pomodoro" size={14} />} />

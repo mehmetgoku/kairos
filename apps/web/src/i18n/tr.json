@@ -119,7 +119,12 @@
     "notes": "Notlar",
     "priorityNone": "Yok",
     "estimateHint": "Bunun kaç odak seansı süreceğini düşünüyorsun",
-    "estimateNone": "Belirtilmedi"
+    "estimateNone": "Belirtilmedi",
+    "dueToday": "Bugün",
+    "dueTomorrow": "Yarın",
+    "dueNextWeek": "Gelecek hafta",
+    "dueNone": "Tarih yok",
+    "dueIncomplete": "Tarih eksik. Tamamla ya da yukarıdaki seçeneklerden birini seç."
   },
   "habits": {
     "new": "Yeni alışkanlık",
