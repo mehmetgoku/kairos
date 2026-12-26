@@ -551,11 +551,11 @@
       },
       "shapes": {
         "k": "Left toolbar",
-        "d": "Pick a sticky note or shape, then click the board; drag corners to resize"
+        "d": "Pick a shape, then click the board or drag to draw it at any size; drag corners to resize (⇧ keeps proportions)"
       },
       "connect": {
-        "k": "● on a shape",
-        "d": "Drag the dots (or the Arrow button) to another item to connect them"
+        "k": "Drag a ● dot",
+        "d": "Drag to another item to connect; drop on empty board to make a new connected item"
       },
       "multi": {
         "k": "Drag on empty · ⇧/⌘-click",
@@ -568,6 +568,50 @@
       "pan": {
         "k": "Scroll · Space+drag · ✋",
         "d": "Move around the board"
+      },
+      "tools": {
+        "k": "V H N T S L P E F I",
+        "d": "Select, hand, sticky note, text, shapes, connector, pen, eraser, frame, image (with nothing selected)"
+      },
+      "grow": {
+        "k": "Click a ● dot",
+        "d": "Add a connected copy on that side"
+      },
+      "copy": {
+        "k": "⌘C · ⌘X · ⌘V",
+        "d": "Copy, cut, paste (also between boards); paste text or images from other apps"
+      },
+      "dup": {
+        "k": "⌘D · ⌥-drag",
+        "d": "Duplicate"
+      },
+      "group": {
+        "k": "⌘G · ⇧⌘G",
+        "d": "Group / ungroup"
+      },
+      "lock": {
+        "k": "⇧⌘L",
+        "d": "Lock / unlock"
+      },
+      "order": {
+        "k": "⌘] · ⌘[",
+        "d": "Bring to front / send to back"
+      },
+      "snap": {
+        "k": "Hold ⌘ while dragging",
+        "d": "Place freely (no snapping to guides)"
+      },
+      "pen": {
+        "k": "P · E",
+        "d": "Draw with the pen or highlighter, wipe drawings with the eraser"
+      },
+      "frames": {
+        "k": "F · ▶",
+        "d": "Frames hold items and move them together; present them as slides"
+      },
+      "search": {
+        "k": "⌘F",
+        "d": "Search the board"
       }
     },
     "tpl": {
@@ -601,7 +645,21 @@
       "text": "Text",
       "link": "Arrow",
       "hand": "Hand (move the board)",
-      "topic": "Mind map topic (centre)"
+      "topic": "Mind map topic (centre)",
+      "triangle": "Triangle",
+      "hexagon": "Hexagon",
+      "star": "Star",
+      "parallelogram": "Parallelogram",
+      "bubble": "Speech bubble",
+      "blockArrow": "Block arrow",
+      "cylinder": "Cylinder",
+      "frame": "Frame",
+      "image": "Image (upload, paste or drop)",
+      "stamp": "Stamps",
+      "shapes": "Shapes",
+      "pen": "Pen",
+      "eraser": "Eraser",
+      "ink": "Drawing"
     },
     "placeHint": "Click anywhere on the board to place a {{shape}}. Esc cancels.",
     "linkStart": "Press on a shape or node and drag to another one (or click one, then the other).",
@@ -634,6 +692,185 @@
     "newBoard": "New board",
     "blankBoardHint": "An empty canvas without a centre topic",
     "rename": "Rename",
-    "boardHint": "A blank board. Pick a sticky note or shape on the left and click to place it, or press Tab to start a mind map in the middle."
+    "boardHint": "A blank board. Pick a sticky note or shape on the left and click to place it, or press Tab to start a mind map in the middle.",
+    "addLink": "Web link",
+    "addStickyHere": "Add a sticky note here",
+    "addTextHere": "Add text here",
+    "arrange": "Arrange",
+    "back2": "To back",
+    "badUrl": "That does not look like a web address",
+    "border": "Border",
+    "close": "Close",
+    "copy": "Copy",
+    "cut": "Cut",
+    "paste": "Paste",
+    "distH": "Space horizontally",
+    "distV": "Space vertically",
+    "endPresent": "End presentation",
+    "exportFailed": "Could not create the image",
+    "exportPng": "Download as image (PNG)",
+    "exporting": "Creating the image…",
+    "frame": "Frame",
+    "frameTitle": "Frame {{n}}",
+    "frames": "Frames and presenting",
+    "group": "Group",
+    "ungroup": "Ungroup",
+    "handHint": "Drag to move around the board. Esc returns to selecting.",
+    "imageFailed": "This image could not be added (it may be too large)",
+    "isLocked": "This item is locked. Unlock it first.",
+    "line": "Line",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "locked": "Locked",
+    "lockedToast": "Locked: it cannot be moved or changed until unlocked",
+    "unlockedToast": "Unlocked",
+    "minimap": "Mini map",
+    "more": "More",
+    "nextFrame": "Next frame",
+    "prevFrame": "Previous frame",
+    "nextMatch": "Next match",
+    "prevMatch": "Previous match",
+    "noBorder": "No border",
+    "noFrames": "No frames yet. Add one with the frame tool (F); frames become the slides of a presentation.",
+    "noMatches": "No matches",
+    "present": "Present frames",
+    "save": "Save",
+    "searchBoard": "Search the board",
+    "selectAll": "Select all",
+    "showGrid": "Dot grid",
+    "stamp": "Stamp",
+    "stampHint": "Click to stamp. Esc to stop.",
+    "templates": "Templates",
+    "text": "Text",
+    "textColor": "Text colour",
+    "thickness": "Thickness",
+    "urlPlaceholder": "Paste a link (https://…)",
+    "viewMenu": "View",
+    "copiedItems_one": "Copied {{count}} item",
+    "copiedItems_other": "Copied {{count}} items",
+    "cutItems_one": "Cut {{count}} item",
+    "cutItems_other": "Cut {{count}} items",
+    "solid": "Solid",
+    "brush": {
+      "pen": "Pen",
+      "marker": "Highlighter"
+    },
+    "colors": {
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "green": "Green",
+      "teal": "Teal",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Pink",
+      "red": "Red",
+      "gray": "Grey",
+      "white": "White"
+    },
+    "fill": {
+      "tint": "Tinted",
+      "solid": "Solid",
+      "none": "None"
+    },
+    "strokeStyle": {
+      "solid": "Solid",
+      "dashed": "Dashed",
+      "dotted": "Dotted"
+    },
+    "style": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strike": "Strikethrough"
+    },
+    "align": {
+      "left": "Align left",
+      "center": "Centre",
+      "right": "Align right"
+    },
+    "valign": {
+      "top": "Top",
+      "middle": "Middle",
+      "bottom": "Bottom"
+    },
+    "alignTo": {
+      "left": "Align left edges",
+      "hcenter": "Align centres (vertical line)",
+      "right": "Align right edges",
+      "top": "Align top edges",
+      "vcenter": "Align middles (horizontal line)",
+      "bottom": "Align bottom edges"
+    },
+    "route": {
+      "straight": "Straight",
+      "elbow": "Elbow",
+      "curved": "Curved"
+    },
+    "ends": {
+      "end": "Arrow at the end",
+      "both": "Arrows at both ends",
+      "start": "Arrow at the start",
+      "none": "No arrows"
+    },
+    "btpl": {
+      "kanban": {
+        "title": "Kanban",
+        "desc": "To do, in progress, done",
+        "todo": "To do",
+        "doing": "In progress",
+        "done": "Done",
+        "card1": "First task",
+        "card2": "Next task",
+        "card3": "Working on it",
+        "card4": "Finished task"
+      },
+      "retro": {
+        "title": "Retrospective",
+        "desc": "What went well, what to improve, actions",
+        "good": "Went well",
+        "improve": "To improve",
+        "actions": "Action items",
+        "hint1": "Something that worked",
+        "hint2": "Something to change",
+        "hint3": "Who does what by when"
+      },
+      "swot": {
+        "title": "SWOT grid",
+        "desc": "Strengths, weaknesses, opportunities, threats",
+        "s": "Strengths",
+        "w": "Weaknesses",
+        "o": "Opportunities",
+        "t": "Threats"
+      },
+      "flow": {
+        "title": "Flowchart",
+        "desc": "Start, steps and a decision",
+        "start": "Start",
+        "step": "Do something",
+        "question": "Did it work?",
+        "yes": "Next step",
+        "no": "Try another way",
+        "end": "End",
+        "yesLabel": "Yes",
+        "noLabel": "No"
+      },
+      "week": {
+        "title": "Week planner",
+        "desc": "A frame for every day",
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "weekend": "Weekend"
+      },
+      "ideas": {
+        "title": "Idea cluster",
+        "desc": "A topic with notes around it",
+        "topic": "Big idea",
+        "first": "First thought"
+      }
+    },
+    "boardTemplates": "Board templates:"
   }
 }

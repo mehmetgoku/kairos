@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { outlineSize, parseOutline } from "@focusdeck/core";
 import { Icon } from "../components/Icon";
 import { MindMapEditor, MindMapPreview } from "../components/MindMapEditor";
-import { createBoard, createMap, deleteMap, duplicateMap, useMindMap, useMindMaps } from "../data/mindmaps";
+import { createBoard, createItem, createMap, deleteMap, duplicateMap, useMindMap, useMindMaps } from "../data/mindmaps";
+import { BOARD_TEMPLATES, type BoardTemplate, buildTemplate } from "../components/board/templates";
 import { confirmDelete } from "../lib/confirm";
 
 const TEMPLATES = ["blank", "brainstorm", "project", "swot", "week"] as const;
@@ -38,6 +39,18 @@ export function MindMaps() {
     setBusy(true);
     try {
       nav(`/maps/${await createBoard(title.trim() || t("mm.newBoard"))}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const makeBoardFrom = async (tpl: BoardTemplate) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const id = await createBoard(title.trim() || t(`mm.btpl.${tpl}.title`));
+      for (const it of buildTemplate(tpl, id, { x: 0, y: 0 }, 1, (k) => t(k))) await createItem(it);
+      nav(`/maps/${id}`);
     } finally {
       setBusy(false);
     }
@@ -83,6 +96,12 @@ export function MindMaps() {
             <button key={tpl} className="chip" disabled={busy} onClick={() => void make(tpl)}>{t(`mm.tpl.${tpl}.title`)}</button>
           ))}
           <button className="chip" onClick={() => setOutline(outline == null ? "" : null)} aria-expanded={outline != null}><Icon name="note" size={15} />{t("mm.fromOutline")}</button>
+        </div>
+        <div className="mm-templates">
+          <span className="muted small">{t("mm.boardTemplates")}</span>
+          {BOARD_TEMPLATES.map((tpl) => (
+            <button key={tpl} className="chip" disabled={busy} title={t(`mm.btpl.${tpl}.desc`)} onClick={() => void makeBoardFrom(tpl)}><Icon name="template" size={15} />{t(`mm.btpl.${tpl}.title`)}</button>
+          ))}
         </div>
         {outline != null && (
           <div className="mm-import">

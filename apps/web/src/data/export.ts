@@ -1,8 +1,8 @@
 import { type MetricResult, toCsv } from "@focusdeck/core";
 import { db } from "./db";
 
-export function download(name: string, mime: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: `${mime};charset=utf-8` }));
+export function download(name: string, mime: string, content: string | Blob) {
+  const url = URL.createObjectURL(typeof content === "string" ? new Blob([content], { type: `${mime};charset=utf-8` }) : content);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

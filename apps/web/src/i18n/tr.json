@@ -551,11 +551,11 @@
       },
       "shapes": {
         "k": "Sol araç çubuğu",
-        "d": "Yapışkan not veya şekil seç, sonra tahtaya tıkla; köşelerden boyutlandır"
+        "d": "Bir şekil seç, panoya tıkla ya da istediğin boyutta çizmek için sürükle; köşelerden boyutlandır (⇧ oranı korur)"
       },
       "connect": {
-        "k": "Şekildeki ●",
-        "d": "Noktaları (ya da Ok düğmesini) başka bir öğeye sürükleyerek bağla"
+        "k": "● noktayı sürükle",
+        "d": "Bağlamak için başka bir öğeye sürükle; boş alana bırakırsan bağlı yeni bir öğe oluşur"
       },
       "multi": {
         "k": "Boşlukta sürükle · ⇧/⌘-tık",
@@ -568,6 +568,50 @@
       "pan": {
         "k": "Kaydır · Boşluk+sürükle · ✋",
         "d": "Tahtada gezin"
+      },
+      "tools": {
+        "k": "V H N T S L P E F I",
+        "d": "Seç, el, yapışkan not, metin, şekiller, bağlayıcı, kalem, silgi, çerçeve, görsel (hiçbir şey seçili değilken)"
+      },
+      "grow": {
+        "k": "● noktaya tıkla",
+        "d": "O tarafa bağlı bir kopya ekle"
+      },
+      "copy": {
+        "k": "⌘C · ⌘X · ⌘V",
+        "d": "Kopyala, kes, yapıştır (panolar arasında da); başka uygulamalardan metin ya da görsel yapıştır"
+      },
+      "dup": {
+        "k": "⌘D · ⌥-sürükle",
+        "d": "Çoğalt"
+      },
+      "group": {
+        "k": "⌘G · ⇧⌘G",
+        "d": "Grupla / grubu çöz"
+      },
+      "lock": {
+        "k": "⇧⌘L",
+        "d": "Kilitle / kilidi aç"
+      },
+      "order": {
+        "k": "⌘] · ⌘[",
+        "d": "En öne getir / en arkaya gönder"
+      },
+      "snap": {
+        "k": "Sürüklerken ⌘ basılı",
+        "d": "Serbest yerleştir (kılavuz çizgilerine yapışmaz)"
+      },
+      "pen": {
+        "k": "P · E",
+        "d": "Kalem ya da fosforlu kalemle çiz, silgiyle çizimleri sil"
+      },
+      "frames": {
+        "k": "F · ▶",
+        "d": "Çerçeveler içindekileri birlikte taşır; slayt gibi sunulabilir"
+      },
+      "search": {
+        "k": "⌘F",
+        "d": "Panoda ara"
       }
     },
     "tpl": {
@@ -601,7 +645,21 @@
       "text": "Metin",
       "link": "Ok",
       "hand": "El (tahtayı gezdir)",
-      "topic": "Zihin haritası merkezi"
+      "topic": "Zihin haritası merkezi",
+      "triangle": "Üçgen",
+      "hexagon": "Altıgen",
+      "star": "Yıldız",
+      "parallelogram": "Paralelkenar",
+      "bubble": "Konuşma balonu",
+      "blockArrow": "Blok ok",
+      "cylinder": "Silindir",
+      "frame": "Çerçeve",
+      "image": "Görsel (yükle, yapıştır ya da sürükle)",
+      "stamp": "Damgalar",
+      "shapes": "Şekiller",
+      "pen": "Kalem",
+      "eraser": "Silgi",
+      "ink": "Çizim"
     },
     "placeHint": "{{shape}} eklemek için tahtada bir yere tıkla. Esc ile vazgeç.",
     "linkStart": "Bir şeklin veya düğümün üzerine basıp diğerine sürükle (ya da önce birine, sonra diğerine tıkla).",
@@ -634,6 +692,185 @@
     "newBoard": "Yeni tahta",
     "blankBoardHint": "Merkez konusu olmayan bomboş bir tuval",
     "rename": "Yeniden adlandır",
-    "boardHint": "Boş bir tahta. Soldan yapışkan not veya şekil seçip tıklayarak yerleştir ya da ortada zihin haritası başlatmak için Tab'a bas."
+    "boardHint": "Boş bir tahta. Soldan yapışkan not veya şekil seçip tıklayarak yerleştir ya da ortada zihin haritası başlatmak için Tab'a bas.",
+    "addLink": "Web bağlantısı",
+    "addStickyHere": "Buraya yapışkan not ekle",
+    "addTextHere": "Buraya metin ekle",
+    "arrange": "Düzenle",
+    "back2": "En arkaya",
+    "badUrl": "Bu bir web adresi gibi görünmüyor",
+    "border": "Kenarlık",
+    "close": "Kapat",
+    "copy": "Kopyala",
+    "cut": "Kes",
+    "paste": "Yapıştır",
+    "distH": "Yatayda eşit aralık",
+    "distV": "Dikeyde eşit aralık",
+    "endPresent": "Sunumu bitir",
+    "exportFailed": "Görsel oluşturulamadı",
+    "exportPng": "Görsel olarak indir (PNG)",
+    "exporting": "Görsel oluşturuluyor…",
+    "frame": "Çerçeve",
+    "frameTitle": "Çerçeve {{n}}",
+    "frames": "Çerçeveler ve sunum",
+    "group": "Grupla",
+    "ungroup": "Grubu çöz",
+    "handHint": "Panoda gezinmek için sürükle. Seçime dönmek için Esc.",
+    "imageFailed": "Bu görsel eklenemedi (çok büyük olabilir)",
+    "isLocked": "Bu öğe kilitli. Önce kilidi aç.",
+    "line": "Çizgi",
+    "lock": "Kilitle",
+    "unlock": "Kilidi aç",
+    "locked": "Kilitli",
+    "lockedToast": "Kilitlendi: kilidi açılana kadar taşınamaz ve değiştirilemez",
+    "unlockedToast": "Kilit açıldı",
+    "minimap": "Mini harita",
+    "more": "Diğer",
+    "nextFrame": "Sonraki çerçeve",
+    "prevFrame": "Önceki çerçeve",
+    "nextMatch": "Sonraki sonuç",
+    "prevMatch": "Önceki sonuç",
+    "noBorder": "Kenarlık yok",
+    "noFrames": "Henüz çerçeve yok. Çerçeve aracıyla (F) ekle; çerçeveler sunumun slaytları olur.",
+    "noMatches": "Sonuç yok",
+    "present": "Çerçeveleri sun",
+    "save": "Kaydet",
+    "searchBoard": "Panoda ara",
+    "selectAll": "Tümünü seç",
+    "showGrid": "Nokta ızgara",
+    "stamp": "Damga",
+    "stampHint": "Damgalamak için tıkla. Bitirmek için Esc.",
+    "templates": "Şablonlar",
+    "text": "Metin",
+    "textColor": "Yazı rengi",
+    "thickness": "Kalınlık",
+    "urlPlaceholder": "Bağlantı yapıştır (https://…)",
+    "viewMenu": "Görünüm",
+    "copiedItems_one": "{{count}} öğe kopyalandı",
+    "copiedItems_other": "{{count}} öğe kopyalandı",
+    "cutItems_one": "{{count}} öğe kesildi",
+    "cutItems_other": "{{count}} öğe kesildi",
+    "solid": "Düz",
+    "brush": {
+      "pen": "Kalem",
+      "marker": "Fosforlu kalem"
+    },
+    "colors": {
+      "yellow": "Sarı",
+      "orange": "Turuncu",
+      "green": "Yeşil",
+      "teal": "Turkuaz",
+      "blue": "Mavi",
+      "purple": "Mor",
+      "pink": "Pembe",
+      "red": "Kırmızı",
+      "gray": "Gri",
+      "white": "Beyaz"
+    },
+    "fill": {
+      "tint": "Açık",
+      "solid": "Dolu",
+      "none": "Yok"
+    },
+    "strokeStyle": {
+      "solid": "Düz",
+      "dashed": "Kesikli",
+      "dotted": "Noktalı"
+    },
+    "style": {
+      "bold": "Kalın",
+      "italic": "İtalik",
+      "underline": "Altı çizili",
+      "strike": "Üstü çizili"
+    },
+    "align": {
+      "left": "Sola hizala",
+      "center": "Ortala",
+      "right": "Sağa hizala"
+    },
+    "valign": {
+      "top": "Üst",
+      "middle": "Orta",
+      "bottom": "Alt"
+    },
+    "alignTo": {
+      "left": "Sol kenarları hizala",
+      "hcenter": "Ortaları hizala (dikey çizgi)",
+      "right": "Sağ kenarları hizala",
+      "top": "Üst kenarları hizala",
+      "vcenter": "Ortaları hizala (yatay çizgi)",
+      "bottom": "Alt kenarları hizala"
+    },
+    "route": {
+      "straight": "Düz",
+      "elbow": "Dirsekli",
+      "curved": "Eğri"
+    },
+    "ends": {
+      "end": "Sonda ok",
+      "both": "İki uçta ok",
+      "start": "Başta ok",
+      "none": "Ok yok"
+    },
+    "btpl": {
+      "kanban": {
+        "title": "Kanban",
+        "desc": "Yapılacak, yapılıyor, bitti",
+        "todo": "Yapılacak",
+        "doing": "Yapılıyor",
+        "done": "Bitti",
+        "card1": "İlk görev",
+        "card2": "Sıradaki görev",
+        "card3": "Üzerinde çalışılıyor",
+        "card4": "Biten görev"
+      },
+      "retro": {
+        "title": "Retrospektif",
+        "desc": "İyi giden, geliştirilecek, aksiyonlar",
+        "good": "İyi gitti",
+        "improve": "Geliştirilecek",
+        "actions": "Aksiyonlar",
+        "hint1": "İşe yarayan bir şey",
+        "hint2": "Değişmesi gereken bir şey",
+        "hint3": "Kim, neyi, ne zamana kadar"
+      },
+      "swot": {
+        "title": "SWOT tablosu",
+        "desc": "Güçlü, zayıf yönler, fırsatlar, tehditler",
+        "s": "Güçlü yönler",
+        "w": "Zayıf yönler",
+        "o": "Fırsatlar",
+        "t": "Tehditler"
+      },
+      "flow": {
+        "title": "Akış şeması",
+        "desc": "Başlangıç, adımlar ve bir karar",
+        "start": "Başla",
+        "step": "Bir şey yap",
+        "question": "İşe yaradı mı?",
+        "yes": "Sonraki adım",
+        "no": "Başka yol dene",
+        "end": "Bitiş",
+        "yesLabel": "Evet",
+        "noLabel": "Hayır"
+      },
+      "week": {
+        "title": "Hafta planı",
+        "desc": "Her gün için bir çerçeve",
+        "mon": "Pazartesi",
+        "tue": "Salı",
+        "wed": "Çarşamba",
+        "thu": "Perşembe",
+        "fri": "Cuma",
+        "weekend": "Hafta sonu"
+      },
+      "ideas": {
+        "title": "Fikir kümesi",
+        "desc": "Bir konu ve etrafında notlar",
+        "topic": "Büyük fikir",
+        "first": "İlk düşünce"
+      }
+    },
+    "boardTemplates": "Pano şablonları:"
   }
 }

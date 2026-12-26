@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   type Box,
+  type BoardLink,
+  type BoardShape,
   arrowHead,
   boundaryPoint,
   clampFont,
@@ -11,6 +13,20 @@ import {
   parseShape,
   resizeBox,
   rowKind,
+  alignBoxes,
+  cloneItems,
+  decodeClip,
+  decodeInk,
+  distributeBoxes,
+  encodeClip,
+  encodeInk,
+  insideFrame,
+  linkPath,
+  safeUrl,
+  shapeBox,
+  shapePath,
+  simplifyLine,
+  snapMove,
 } from "./board";
 
 const box = (x: number, y: number, w: number, h: number, outline: Box["outline"] = "rect"): Box => ({ x, y, w, h, outline });
@@ -23,8 +39,8 @@ describe("rows", () => {
   });
 
   it("repairs shapes from other devices: unknown kinds, sizes and fonts fall back to defaults", () => {
-    const s = parseShape({ id: "s", kind: "shape", shape: "hexagon", w: 5, h: 1e9, x: "nope", color: "neon", fontFamily: "comic", fontSize: 999 })!;
-    expect(s).toMatchObject({ shape: "rect", w: 40, h: 4000, x: 0, color: "blue", fontFamily: null, fontSize: 120 });
+    const s = parseShape({ id: "s", kind: "shape", shape: "blob", w: 5, h: 1e9, x: "nope", color: "neon", fontFamily: "comic", fontSize: 999 })!;
+    expect(s).toMatchObject({ shape: "rect", w: 40, h: 8000, x: 0, color: "blue", fontFamily: null, fontSize: 120 });
     expect(parseShape({ id: "n", parentId: null })).toBeNull();
   });
 
@@ -76,5 +92,90 @@ describe("geometry", () => {
   it("finds the links attached to deleted items", () => {
     const l = (id: string, fromId: string, toId: string) => parseLink({ id, kind: "link", fromId, toId })!;
     expect(linksTouching([l("1", "a", "b"), l("2", "c", "d")], new Set(["b"])).map((x) => x.id)).toEqual(["1"]);
+  });
+});
+
+describe("board v2", () => {
+  it("keeps only safe links and images, and drops style values it does not know", () => {
+    expect(safeUrl("https://example.com/a?b=1")).toBe("https://example.com/a?b=1");
+    expect(safeUrl("javascript:alert(1)")).toBeNull();
+    const s = parseShape({ id: "s", kind: "shape", shape: "image", src: "data:text/html;base64,AAAA", fill: "glitter", stroke: "none", strokeWidth: 99, url: "ftp://x", locked: true })!;
+    expect(s).toMatchObject({ src: null, fill: null, stroke: "none", strokeWidth: 24, url: null, locked: true });
+    expect(parseShape({ id: "i", kind: "shape", shape: "image", src: "data:image/png;base64,iVBORw0KGgo=" })!.src).toBe("data:image/png;base64,iVBORw0KGgo=");
+    expect(parseLink({ id: "l", kind: "link", fromId: "a", toId: "b", route: "zigzag", width: 0 })).toMatchObject({ route: "straight", width: 1 });
+  });
+
+  it("polygon outlines: arrows stop at the edge and clicks inside hit", () => {
+    const tri = shapeBox({ shape: "triangle", x: 0, y: 0, w: 100, h: 100 });
+    // straight up from the centre meets the apex
+    expect(boundaryPoint(tri, { x: 0, y: -500 }).y).toBeCloseTo(-50);
+    expect(hitBox(tri, { x: 0, y: 30 })).toBe(true);
+    expect(hitBox(tri, { x: -45, y: -45 }, 0)).toBe(false);
+    expect(shapePath("hexagon", 100, 50)).toMatch(/^M25,0 L75,0 L100,25/);
+    expect(shapePath("ellipse", 100, 50)).toContain("A50,25");
+  });
+
+  it("elbow and curved arrows leave through the facing sides", () => {
+    const a = box(0, 0, 100, 50), b = box(300, 200, 100, 50);
+    const e = linkPath(a, b, "elbow", 0)!;
+    expect(e).toMatchObject({ x1: 50, y1: 0, x2: 250, y2: 200 });
+    expect(e.d).toBe("M50,0 H150 V200 H250");
+    expect(e.endDir).toEqual({ x: 1, y: 0 });
+    const c = linkPath(a, b, "curved", 0)!;
+    expect(c.d.startsWith("M50,0 C")).toBe(true);
+    expect(linkPath(a, box(10, 0, 100, 50), "elbow")).toBeNull();
+  });
+
+  it("snaps edges and centres to nearby items and reports a guide", () => {
+    const r = snapMove({ x: 103, y: 300, w: 100, h: 50 }, [{ x: 100, y: 0, w: 100, h: 50 }], 6);
+    expect(r.dx).toBe(-3);
+    expect(r.dy).toBe(0);
+    expect(r.guides[0]).toMatchObject({ axis: "x" });
+    expect(snapMove({ x: 150, y: 300, w: 10, h: 10 }, [{ x: 0, y: 0, w: 10, h: 10 }], 6)).toEqual({ dx: 0, dy: 0, guides: [] });
+  });
+
+  it("aligns and distributes", () => {
+    const boxes = [
+      { id: "a", x: 0, y: 0, w: 20, h: 20 },
+      { id: "b", x: 100, y: 50, w: 40, h: 20 },
+      { id: "c", x: 300, y: 10, w: 20, h: 20 },
+    ];
+    expect(alignBoxes(boxes, "left").map((b) => b.x)).toEqual([0, 10, 0]);
+    expect(alignBoxes(boxes, "top").map((b) => b.y)).toEqual([0, 0, 0]);
+    // span -10..310 = 320, sizes 80, two gaps of 120
+    expect(distributeBoxes(boxes, "h").map((b) => b.x)).toEqual([0, 150, 300]);
+  });
+
+  it("frames hold the items whose centre is inside", () => {
+    expect(insideFrame({ x: 0, y: 0, w: 200, h: 100 }, { x: 90, y: 40, w: 50, h: 50 })).toBe(true);
+    expect(insideFrame({ x: 0, y: 0, w: 200, h: 100 }, { x: 120, y: 0, w: 10, h: 10 })).toBe(false);
+  });
+
+  it("drawings are simplified, stored in their own box and read back", () => {
+    const line = Array.from({ length: 50 }, (_, i) => ({ x: i, y: 0 }));
+    expect(simplifyLine(line, 0.5)).toHaveLength(2);
+    const ink = encodeInk([{ x: 0, y: 0 }, { x: 100, y: 50 }], 4)!;
+    expect(ink.w).toBe(108);
+    const back = decodeInk(ink.points, ink.w, ink.h);
+    expect(back[0]!.x).toBeCloseTo(4, 0);
+    expect(back[1]!.y).toBeCloseTo(54, 0);
+  });
+
+  it("copies and pastes through text, with fresh ids and arrows between copies", () => {
+    const s1 = parseShape({ id: "s1", kind: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 50, groupId: "g" })!;
+    const s2 = parseShape({ id: "s2", kind: "shape", shape: "rect", x: 200, y: 0, w: 100, h: 50, groupId: "g" })!;
+    const l = parseLink({ id: "l", kind: "link", fromId: "s1", toId: "s2" })!;
+    const stray = parseLink({ id: "l2", kind: "link", fromId: "s1", toId: "elsewhere" })!;
+    const back = decodeClip(encodeClip([s1, s2, l, stray]))!;
+    expect(back).toHaveLength(4);
+    expect(decodeClip("hello")).toBeNull();
+    let n = 0;
+    const copy = cloneItems(back, "m2", { x: 1000, y: 1000 }, 5, () => `n${++n}`);
+    expect(copy).toHaveLength(3);
+    const [a, b, link] = copy as [BoardShape, BoardShape, BoardLink];
+    expect([a.x, b.x, a.y]).toEqual([900, 1100, 1000]);
+    expect(a.groupId).toBe(b.groupId);
+    expect(a.groupId).not.toBe("g");
+    expect(link).toMatchObject({ fromId: a.id, toId: b.id, mapId: "m2" });
   });
 });
