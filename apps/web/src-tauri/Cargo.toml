@@ -1,6 +1,6 @@
 [package]
 name = "kairos"
-version = "0.6.0"
+version = "0.6.1"
 description = "Pomodoro, tasks, notes and habits"
 edition = "2021"
 
