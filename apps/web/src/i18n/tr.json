@@ -78,7 +78,16 @@
     "editDuration": "Süreyi değiştirmek için tıkla",
     "editLocked": "Süreyi değiştirmek için zamanlayıcıyı durdur",
     "editRange": "{{min}}–{{max}} dakika. Kaydetmek için Enter",
-    "labelRow": "Etiket"
+    "labelRow": "Etiket",
+    "mode": {
+      "pomodoro": "Pomodoro",
+      "stopwatch": "Kronometre"
+    },
+    "modeLabel": "Zamanlayıcı türü",
+    "modeLocked": "Değiştirmek için zamanlayıcıyı durdur",
+    "stopSave": "Durdur ve kaydet",
+    "startedAt": "Başlangıç {{time}}",
+    "stopwatchHint": "Sen durdurana kadar ileri sayar. En az {{min}} dk sürerse odak süresi olarak kaydedilir."
   },
   "tasks": {
     "newPlaceholder": "Görev ekle…",

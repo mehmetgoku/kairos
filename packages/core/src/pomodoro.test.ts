@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG as C, TONE_IDS, finish, formatClock, initialState, isFinished, pause, remainingSec, resume, setPhase, start } from "./index";
+import { DEFAULT_CONFIG as C, STOPWATCH_MAX_SEC, TONE_IDS, elapsedSec, finish, formatElapsed, setMode, formatClock, initialState, isFinished, pause, remainingSec, resume, setPhase, start } from "./index";
 
 const T0 = 1_700_000_000_000;
 const min = (n: number) => n * 60_000;
@@ -94,5 +94,49 @@ describe("sound settings", () => {
     const merged = { ...C, ...old };
     expect(merged.focusMin).toBe(30);
     expect(merged.sound).toBe("bell");
+  });
+
+  describe("stopwatch", () => {
+    const SW = { ...C, mode: "stopwatch" as const };
+    it("counts up and never finishes on its own before the cap", () => {
+      const s = start(initialState(SW), T0);
+      expect(s.stopwatch).toBe(true);
+      expect(elapsedSec(s, T0 + min(90))).toBe(5400);
+      expect(isFinished(s, T0 + min(90))).toBe(false);
+      expect(remainingSec(s, T0 + min(90))).toBe(0);
+      expect(isFinished(s, T0 + STOPWATCH_MAX_SEC * 1000)).toBe(true);
+    });
+
+    it("stopping records what was counted as a completed focus session", () => {
+      let s = start(initialState(SW), T0, "reading");
+      s = pause(s, T0 + min(10));
+      s = resume(s, T0 + min(20));
+      const r = finish(s, T0 + min(52), SW);
+      expect(r.session).toMatchObject({ type: "focus", actualSec: 2520, plannedSec: 2520, status: "completed", label: "reading" });
+      expect(r.next).toMatchObject({ status: "idle", stopwatch: true, phase: "focus", label: "reading" });
+      expect(r.autoStart).toBe(false);
+    });
+
+    it("drops accidental starts and caps a forgotten stopwatch", () => {
+      expect(finish(start(initialState(SW), T0), T0 + 20_000, SW).session).toBeNull();
+      const r = finish(start(initialState(SW), T0), T0 + 30 * 3600_000, SW);
+      expect(r.session?.actualSec).toBe(STOPWATCH_MAX_SEC);
+      expect(r.session?.endedAt).toBe(T0 + STOPWATCH_MAX_SEC * 1000);
+    });
+
+    it("switches mode only while idle", () => {
+      const m = setMode(initialState(C), C, "stopwatch");
+      expect(m.cfg.mode).toBe("stopwatch");
+      expect(m.state).toMatchObject({ stopwatch: true, plannedSec: 0 });
+      const back = setMode(m.state, m.cfg, "pomodoro");
+      expect(back.state).toMatchObject({ stopwatch: false, plannedSec: 1500 });
+      const running = start(m.state, T0);
+      expect(setMode(running, m.cfg, "pomodoro").state).toBe(running);
+    });
+
+    it("formats hours", () => {
+      expect(formatElapsed(247)).toBe("04:07");
+      expect(formatElapsed(3847)).toBe("1:04:07");
+    });
   });
 });

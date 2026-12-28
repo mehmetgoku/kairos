@@ -5,8 +5,14 @@
  */
 export type Phase = "focus" | "short" | "long";
 export type TimerStatus = "idle" | "running" | "paused";
+/** Pomodoro counts down through focus and breaks; the stopwatch counts a focus session up until you stop it. */
+export type TimerMode = "pomodoro" | "stopwatch";
+export const TIMER_MODES: TimerMode[] = ["pomodoro", "stopwatch"];
+/** A stopwatch left running stops counting here (a forgotten timer should not add a week of focus). */
+export const STOPWATCH_MAX_SEC = 12 * 3600;
 
 export interface PomodoroConfig {
+  mode: TimerMode;
   focusMin: number;
   shortMin: number;
   longMin: number;
@@ -31,6 +37,7 @@ export type ToneId = (typeof TONE_IDS)[number];
 export const SOUND_REPEATS = [1, 3, 5] as const;
 
 export const DEFAULT_CONFIG: PomodoroConfig = {
+  mode: "pomodoro",
   focusMin: 25,
   shortMin: 5,
   longMin: 15,
@@ -55,6 +62,8 @@ export interface TimerState {
   cycle: number; // focus sessions completed in the current cycle
   label: string | null; // what the user is working on
   taskId: string | null; // linked task, if any
+  /** Counts up (stopwatch) instead of down. Missing in state saved by older versions. */
+  stopwatch?: boolean;
 }
 
 export interface SessionRecord {
@@ -73,19 +82,28 @@ export function phaseSec(cfg: PomodoroConfig, phase: Phase): number {
 }
 
 export function initialState(cfg: PomodoroConfig = DEFAULT_CONFIG, phase: Phase = "focus", cycle = 0): TimerState {
-  return { phase, status: "idle", plannedSec: phaseSec(cfg, phase), startedAt: null, segmentStart: null, accumulatedMs: 0, cycle, label: null, taskId: null };
+  const stopwatch = cfg.mode === "stopwatch";
+  if (stopwatch) phase = "focus";
+  return { phase, status: "idle", plannedSec: stopwatch ? 0 : phaseSec(cfg, phase), startedAt: null, segmentStart: null, accumulatedMs: 0, cycle, label: null, taskId: null, stopwatch };
 }
 
 export function elapsedMs(s: TimerState, now: number): number {
   return s.accumulatedMs + (s.status === "running" && s.segmentStart != null ? Math.max(0, now - s.segmentStart) : 0);
 }
 
+/** Whole seconds counted so far (what a stopwatch shows). */
+export function elapsedSec(s: TimerState, now: number): number {
+  return Math.min(STOPWATCH_MAX_SEC, Math.floor(elapsedMs(s, now) / 1000));
+}
+
 export function remainingSec(s: TimerState, now: number): number {
+  if (s.stopwatch) return 0;
   if (s.status === "idle") return s.plannedSec;
   return Math.max(0, Math.ceil((s.plannedSec * 1000 - elapsedMs(s, now)) / 1000));
 }
 
 export function isFinished(s: TimerState, now: number): boolean {
+  if (s.stopwatch) return s.status === "running" && elapsedMs(s, now) >= STOPWATCH_MAX_SEC * 1000;
   return s.status === "running" && elapsedMs(s, now) >= s.plannedSec * 1000;
 }
 
@@ -102,6 +120,13 @@ export function pause(s: TimerState, now: number): TimerState {
 export function resume(s: TimerState, now: number): TimerState {
   if (s.status !== "paused") return s;
   return { ...s, status: "running", segmentStart: now };
+}
+
+/** Switch between pomodoro and stopwatch; only while idle. */
+export function setMode(s: TimerState, cfg: PomodoroConfig, mode: TimerMode): { cfg: PomodoroConfig; state: TimerState } {
+  if (s.status !== "idle") return { cfg, state: s };
+  const next = { ...cfg, mode };
+  return { cfg: next, state: { ...initialState(next, "focus", s.cycle), label: s.label, taskId: s.taskId } };
 }
 
 /** Switch phase manually; only while idle. */
@@ -142,6 +167,17 @@ export function finish(s: TimerState, now: number, cfg: PomodoroConfig): FinishR
   if (s.status === "idle" || s.startedAt == null) {
     return { session: null, next: s, autoStart: false, completed: false };
   }
+  if (s.stopwatch) {
+    // a stopwatch session is whatever was counted; too short ones are accidental starts
+    const elapsed = Math.min(elapsedMs(s, now), STOPWATCH_MAX_SEC * 1000);
+    const actualSec = Math.round(elapsed / 1000);
+    const endedAt = s.status === "running" && s.segmentStart != null ? Math.min(now, s.segmentStart + elapsed - s.accumulatedMs) : now;
+    const session: SessionRecord | null = actualSec >= cfg.minRecordSec
+      ? { type: "focus", plannedSec: actualSec, actualSec, startedAt: s.startedAt, endedAt, status: "completed", label: s.label, taskId: s.taskId }
+      : null;
+    const next = { ...initialState({ ...cfg, mode: "stopwatch" }, "focus", s.cycle), label: s.label, taskId: s.taskId };
+    return { session, next, autoStart: false, completed: session != null };
+  }
   const elapsed = elapsedMs(s, now);
   const completed = elapsed >= s.plannedSec * 1000;
   const actualSec = Math.min(Math.round(elapsed / 1000), s.plannedSec);
@@ -179,6 +215,15 @@ export function finish(s: TimerState, now: number, cfg: PomodoroConfig): FinishR
 /** Index (1-based) of the focus session within the current cycle, for the dots UI. */
 export function cycleProgress(s: TimerState, cfg: PomodoroConfig) {
   return { done: s.cycle % cfg.longEvery, total: cfg.longEvery };
+}
+
+/** A stopwatch reading: 04:07, or 1:04:07 from an hour on. */
+export function formatElapsed(sec: number): string {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const r = sec % 60;
+  const mm = `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  return h ? `${h}:${mm}` : mm;
 }
 
 export function formatClock(sec: number): string {

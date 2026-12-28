@@ -78,7 +78,16 @@
     "editDuration": "Click to change the length",
     "editLocked": "Stop the timer to change its length",
     "editRange": "{{min}}–{{max}} minutes. Enter to save",
-    "labelRow": "Label"
+    "labelRow": "Label",
+    "mode": {
+      "pomodoro": "Pomodoro",
+      "stopwatch": "Stopwatch"
+    },
+    "modeLabel": "Timer type",
+    "modeLocked": "Stop the timer to switch",
+    "stopSave": "Stop & save",
+    "startedAt": "Started {{time}}",
+    "stopwatchHint": "Counts up until you stop it. Saved as focus time when it runs for at least {{min}} min."
   },
   "tasks": {
     "newPlaceholder": "Add a task…",

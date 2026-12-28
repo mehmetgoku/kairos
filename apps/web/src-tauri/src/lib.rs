@@ -31,6 +31,9 @@ struct TimerInfo {
     volume: f32,
     #[serde(default)]
     repeat: u32,
+    /// A stopwatch: `end_ms` is when it would have started had it never paused; it counts up and never ends.
+    #[serde(default)]
+    count_up: bool,
 }
 
 /// Only these built-in macOS sounds may be played (the name becomes part of a file path).
@@ -71,11 +74,15 @@ fn now_ms() -> i64 {
 
 fn clock(sec: i64) -> String {
     let s = sec.max(0);
+    if s >= 3600 {
+        return format!("{}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60);
+    }
     format!("{:02}:{:02}", s / 60, s % 60)
 }
 
 fn menu_bar_title(info: &Option<TimerInfo>) -> Option<String> {
     match info {
+        Some(i) if i.running && i.count_up => Some(format!("{} {}", i.prefix, clock((now_ms() - i.end_ms) / 1000))),
         Some(i) if i.running => {
             let remaining = ((i.end_ms - now_ms()) as f64 / 1000.0).ceil() as i64;
             Some(format!("{} {}", i.prefix, clock(remaining)))
@@ -146,7 +153,7 @@ pub fn run() {
                     }
 
                     if let Some(i) = &info {
-                        if i.running && now_ms() >= i.end_ms {
+                        if i.running && !i.count_up && now_ms() >= i.end_ms {
                             let mut notified = shared.notified.lock().unwrap();
                             if notified.as_deref() != Some(i.id.as_str()) {
                                 *notified = Some(i.id.clone());

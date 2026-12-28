@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { type Phase, cycleProgress, dayOf, focusByDay, formatClock, remainingSec } from "@focusdeck/core";
+import { type Phase, TIMER_MODES, cycleProgress, dayOf, elapsedSec, focusByDay, formatClock, formatElapsed, remainingSec } from "@focusdeck/core";
 import { db, timer } from "../data";
 import { useTasks } from "../data/tasks";
 import { dayStartFromRow } from "../lib/prefs";
@@ -21,8 +21,10 @@ export function Timer() {
   const snap = useSyncExternalStore(timer.subscribe, timer.getSnapshot);
   const { state, cfg, ready, lastSession } = snap;
   const [sessionNote, setSessionNote] = useState("");
+  const sw = !!state.stopwatch;
   const left = remainingSec(state, snap.now);
-  const clock = formatClock(left);
+  const counted = elapsedSec(state, snap.now);
+  const clock = sw ? formatElapsed(counted) : formatClock(left);
   const running = state.status === "running";
   const idle = state.status === "idle";
 
@@ -31,11 +33,11 @@ export function Timer() {
   useEffect(() => setLabel(state.label ?? ""), [state.label]);
 
   useEffect(() => {
-    document.title = idle ? APP_NAME : `${clock} · ${t(`timer.phase.${state.phase}`)}`;
+    document.title = idle ? APP_NAME : `${clock} · ${t(sw ? "timer.mode.stopwatch" : `timer.phase.${state.phase}`)}`;
     return () => {
       document.title = APP_NAME;
     };
-  }, [clock, idle, state.phase, t]);
+  }, [clock, idle, state.phase, sw, t]);
 
   const today = useLiveQuery(async () => {
     const dayStartHour = dayStartFromRow(await db.settings.get("prefs")); // re-runs when the boundary changes
@@ -59,14 +61,34 @@ export function Timer() {
   const goalSec = cfg.dailyGoalMin * 60;
   const pct = Math.min(100, Math.round(((today?.sec ?? 0) / goalSec) * 100));
   // the arc shows the time that is LEFT and shrinks as it runs (like the iPhone timer)
-  const remaining = idle ? 1 : Math.max(0, Math.min(1, left / state.plannedSec));
-  const endsAt = new Intl.DateTimeFormat(i18n.language, { timeStyle: "short" }).format(new Date(snap.now + left * 1000));
+  // a stopwatch's arc fills once an hour, like a clock's minute hand
+  const remaining = sw ? (idle ? 0 : (counted % 3600) / 3600 || (counted ? 1 : 0)) : idle ? 1 : Math.max(0, Math.min(1, left / state.plannedSec));
+  const timeFmt = new Intl.DateTimeFormat(i18n.language, { timeStyle: "short" });
+  const endsAt = timeFmt.format(new Date(snap.now + left * 1000));
+  const startedAt = state.startedAt != null ? timeFmt.format(new Date(state.startedAt)) : "";
 
   if (!ready) return null;
 
   return (
-    <section className={`timer ios phase-${state.phase}`}>
-      <div className="tabs" role="tablist">
+    <section className={`timer ios phase-${state.phase}${sw ? " stopwatch" : ""}`}>
+      <div className="seg timer-mode" role="radiogroup" aria-label={t("timer.modeLabel")}>
+        {TIMER_MODES.map((m) => (
+          <button
+            key={m}
+            role="radio"
+            aria-checked={(m === "stopwatch") === sw}
+            className={(m === "stopwatch") === sw ? "on" : ""}
+            disabled={!idle}
+            title={idle ? undefined : t("timer.modeLocked")}
+            onClick={() => void timer.setMode(m)}
+          >
+            <Icon name={m === "stopwatch" ? "stopwatch" : "timer"} size={15} />
+            {t(`timer.mode.${m}`)}
+          </button>
+        ))}
+      </div>
+
+      {!sw && <div className="tabs" role="tablist">
         {PHASES.map((p) => (
           <button
             key={p}
@@ -79,7 +101,7 @@ export function Timer() {
             {t(`timer.phase.${p}`)}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className={clock.length > 5 ? "dial wide" : "dial"}>
         <svg className="ring" viewBox="0 0 320 320" aria-hidden="true">
@@ -87,16 +109,18 @@ export function Timer() {
           <circle className="ring-arc" cx="160" cy="160" r={RING_R} strokeDasharray={`${remaining * RING_C} ${RING_C}`} />
         </svg>
         <div className="dial-inner">
-          <ClockEditor
+          {sw ? <div className="clock" aria-live="off">{clock}</div> : <ClockEditor
             clock={clock}
             minutes={phaseMinutes(cfg, state.phase)}
             min={DURATION_LIMITS[PHASE_DURATION_KEY[state.phase]][0]}
             max={DURATION_LIMITS[PHASE_DURATION_KEY[state.phase]][1]}
             editable={idle}
             onCommit={(m) => void timer.applyConfig({ ...cfg, [PHASE_DURATION_KEY[state.phase]]: m })}
-          />
+          />}
           <div className="dial-sub">
-            {running ? (
+            {sw ? (
+              state.status === "paused" ? t("timer.status.paused") : running ? t("timer.startedAt", { time: startedAt }) : t("timer.mode.stopwatch")
+            ) : running ? (
               <><Icon name="bell" size={16} />{endsAt}</>
             ) : state.status === "paused" ? (
               t("timer.status.paused")
@@ -109,7 +133,7 @@ export function Timer() {
 
       <div className="ios-buttons">
         <button className="round" disabled={idle} onClick={() => void timer.end()}>
-          {state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
+          {sw ? t("timer.stopSave") : state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
         </button>
         {idle && <button className="round tint" onClick={() => void timer.start(label.trim() || null)}>{t("timer.start")}</button>}
         {running && <button className="round tint" onClick={() => void timer.pause()}>{t("timer.pause")}</button>}
@@ -153,11 +177,15 @@ export function Timer() {
         )}
       </div>
 
-      <div className="dots" aria-label={t("timer.cycle")}>
-        {Array.from({ length: progress.total }, (_, i) => (
-          <span key={i} className={i < progress.done ? "dot on" : "dot"} />
-        ))}
-      </div>
+      {sw ? (
+        <p className="muted timer-note">{t("timer.stopwatchHint", { min: Math.round(cfg.minRecordSec / 60) })}</p>
+      ) : (
+        <div className="dots" aria-label={t("timer.cycle")}>
+          {Array.from({ length: progress.total }, (_, i) => (
+            <span key={i} className={i < progress.done ? "dot on" : "dot"} />
+          ))}
+        </div>
+      )}
 
       {lastSession && (
         <div className="card session-note">

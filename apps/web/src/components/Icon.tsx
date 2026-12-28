@@ -7,6 +7,7 @@ import type { ReactElement } from "react";
 const P: Record<string, ReactElement> = {
   // navigation
   timer: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 1.8" /><path d="M9.5 3h5" /></>,
+  stopwatch: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 13.5V9.5" /><path d="M10 3h4M12 3v3" /><path d="m18.2 6.6 1.3-1.3" /></>,
   tasks: <><circle cx="12" cy="12" r="8.5" /><path d="m8.4 12.3 2.5 2.5 4.7-5.1" /></>,
   habits: <><path d="M4.5 11.5a7.5 7.5 0 0 1 12.9-4.9l2.1 2.1" /><path d="M19.5 4.5v4.2h-4.2" /><path d="M19.5 12.5a7.5 7.5 0 0 1-12.9 4.9l-2.1-2.1" /><path d="M4.5 19.5v-4.2h4.2" /></>,
   notes: <><rect x="5" y="3.5" width="14" height="17" rx="3.5" /><path d="M9 9h6M9 13h6M9 17h3.5" /></>,

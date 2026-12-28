@@ -11,9 +11,11 @@ import {
   resume,
   setLabel,
   setPhase,
+  setMode,
   setTask,
   start,
   type Phase,
+  type TimerMode,
 } from "@focusdeck/core";
 import i18n from "../i18n";
 import { APP_NAME } from "../lib/brand";
@@ -87,7 +89,9 @@ export class TimerController {
     this.initPromise ??= (async () => {
       const cfg = await loadConfig();
       const saved = (await db.meta.get("timer"))?.value as TimerState | undefined;
-      this.set({ cfg, state: saved ? { ...initialState(cfg), ...saved, taskId: saved.taskId ?? null } : initialState(cfg), ready: true });
+      // an idle timer follows the saved mode; a running/paused one keeps what it was started as
+      const state = saved && saved.status !== "idle" ? { ...initialState(cfg), ...saved, taskId: saved.taskId ?? null } : saved ? { ...initialState(cfg, saved.phase, saved.cycle), label: saved.label ?? null, taskId: saved.taskId ?? null } : initialState(cfg);
+      this.set({ cfg, state, ready: true });
       await this.tick(); // finishes a session that ran out while the app was closed
       this.interval = setInterval(() => void this.tick(), 250);
     })();
@@ -118,6 +122,14 @@ export class TimerController {
   pause = () => this.update(pause(this.snap.state, Date.now()));
   resume = () => this.update(resume(this.snap.state, Date.now()));
   setPhase = (p: Phase) => this.update(setPhase(this.snap.state, this.snap.cfg, p));
+  /** Pomodoro or stopwatch; remembered for next time. */
+  async setMode(mode: TimerMode) {
+    const r = setMode(this.snap.state, this.snap.cfg, mode);
+    if (r.state === this.snap.state) return;
+    await saveConfig(r.cfg);
+    this.set({ cfg: r.cfg, state: r.state });
+    await this.persist(r.state);
+  }
   setLabel = (l: string | null) => this.update(setLabel(this.snap.state, l));
   setTask = (id: string | null, title: string | null) => this.update(setTask(this.snap.state, id, title));
 
@@ -132,7 +144,7 @@ export class TimerController {
         this.set({ lastSession: { id: row.id, taskId: r.session.taskId, label: r.session.label } });
       }
     }
-    if (natural && r.completed) notifyDone(state.phase, cfg);
+    if (natural && r.completed && !state.stopwatch) notifyDone(state.phase, cfg);
     let next = r.next;
     if (r.autoStart) next = start(next, now);
     await this.update(next);

@@ -1,4 +1,4 @@
-import { remainingSec } from "@focusdeck/core";
+import { elapsedMs, remainingSec } from "@focusdeck/core";
 import { MAC_SOUND } from "./sounds";
 import i18n from "../i18n";
 import { timer } from "../data/pomodoro";
@@ -29,20 +29,23 @@ export async function initDesktop(): Promise<void> {
   let lastKey = "";
   const push = () => {
     const { state, cfg } = timer.getSnapshot();
-    const key = [cfg.soundEnabled, cfg.sound, cfg.soundVolume, cfg.soundRepeat, state.status, state.phase, state.startedAt, state.segmentStart, state.accumulatedMs, state.plannedSec, i18n.language].join("|");
+    const key = [cfg.soundEnabled, cfg.sound, cfg.soundVolume, cfg.soundRepeat, state.status, state.phase, state.startedAt, state.segmentStart, state.accumulatedMs, state.plannedSec, state.stopwatch, i18n.language].join("|");
     if (key === lastKey) return;
     lastKey = key;
     const now = Date.now();
     const left = remainingSec(state, now);
+    const counted = Math.floor(elapsedMs(state, now) / 1000);
     const active = state.status !== "idle";
     const info = active
       ? {
           id: String(state.startedAt),
           running: state.status === "running",
           paused: state.status === "paused",
-          endMs: now + left * 1000,
-          remainingSec: left,
-          prefix: state.phase === "focus" ? "\u{1F345}" : "☕",
+          // a stopwatch counts up: the menu bar shows time since `endMs` (its virtual start) and never notifies
+          countUp: !!state.stopwatch,
+          endMs: state.stopwatch ? now - elapsedMs(state, now) : now + left * 1000,
+          remainingSec: state.stopwatch ? counted : left,
+          prefix: state.stopwatch ? "⏱" : state.phase === "focus" ? "\u{1F345}" : "☕",
           doneTitle: "Kairos",
           doneBody: state.phase === "focus" ? i18n.t("timer.notifyFocusDone") : i18n.t("timer.notifyBreakDone"),
           sound: cfg.soundEnabled ? MAC_SOUND[cfg.sound] : null,

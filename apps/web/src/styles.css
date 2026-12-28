@@ -919,3 +919,8 @@ button.mm-title:hover { background: rgba(255, 255, 255, 0.06); }
   .mm-searchbar input { flex: 1; width: auto; }
   .mm-tools { max-height: calc(100% - 140px); }
 }
+
+/* ---------- stopwatch ---------- */
+.timer.stopwatch { --c: var(--info); }
+.timer-mode button:disabled { cursor: default; opacity: 0.55; }
+.timer-note { max-width: var(--dial); margin: -6px 0 0; font-size: 0.85rem; text-align: center; }
