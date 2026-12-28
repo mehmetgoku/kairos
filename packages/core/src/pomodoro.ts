@@ -64,6 +64,8 @@ export interface TimerState {
   taskId: string | null; // linked task, if any
   /** Counts up (stopwatch) instead of down. Missing in state saved by older versions. */
   stopwatch?: boolean;
+  /** When it was last stopped (paused), so a later save ends the session there and not at the save. */
+  stoppedAt?: number | null;
 }
 
 export interface SessionRecord {
@@ -114,12 +116,12 @@ export function start(s: TimerState, now: number, label?: string | null): TimerS
 
 export function pause(s: TimerState, now: number): TimerState {
   if (s.status !== "running") return s;
-  return { ...s, status: "paused", accumulatedMs: elapsedMs(s, now), segmentStart: null };
+  return { ...s, status: "paused", accumulatedMs: elapsedMs(s, now), segmentStart: null, stoppedAt: now };
 }
 
 export function resume(s: TimerState, now: number): TimerState {
   if (s.status !== "paused") return s;
-  return { ...s, status: "running", segmentStart: now };
+  return { ...s, status: "running", segmentStart: now, stoppedAt: null };
 }
 
 /** Switch between pomodoro and stopwatch; only while idle. */
@@ -127,6 +129,11 @@ export function setMode(s: TimerState, cfg: PomodoroConfig, mode: TimerMode): { 
   if (s.status !== "idle") return { cfg, state: s };
   const next = { ...cfg, mode };
   return { cfg: next, state: { ...initialState(next, "focus", s.cycle), label: s.label, taskId: s.taskId } };
+}
+
+/** Throws away what a stopwatch has counted, without saving it. */
+export function resetStopwatch(s: TimerState, cfg: PomodoroConfig): TimerState {
+  return { ...initialState({ ...cfg, mode: "stopwatch" }, "focus", s.cycle), label: s.label, taskId: s.taskId };
 }
 
 /** Switch phase manually; only while idle. */
@@ -171,7 +178,7 @@ export function finish(s: TimerState, now: number, cfg: PomodoroConfig): FinishR
     // a stopwatch session is whatever was counted; too short ones are accidental starts
     const elapsed = Math.min(elapsedMs(s, now), STOPWATCH_MAX_SEC * 1000);
     const actualSec = Math.round(elapsed / 1000);
-    const endedAt = s.status === "running" && s.segmentStart != null ? Math.min(now, s.segmentStart + elapsed - s.accumulatedMs) : now;
+    const endedAt = s.status === "running" && s.segmentStart != null ? Math.min(now, s.segmentStart + elapsed - s.accumulatedMs) : (s.stoppedAt ?? now);
     const session: SessionRecord | null = actualSec >= cfg.minRecordSec
       ? { type: "focus", plannedSec: actualSec, actualSec, startedAt: s.startedAt, endedAt, status: "completed", label: s.label, taskId: s.taskId }
       : null;

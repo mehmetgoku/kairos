@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG as C, STOPWATCH_MAX_SEC, TONE_IDS, elapsedSec, finish, formatElapsed, setMode, formatClock, initialState, isFinished, pause, remainingSec, resume, setPhase, start } from "./index";
+import { DEFAULT_CONFIG as C, STOPWATCH_MAX_SEC, TONE_IDS, elapsedSec, finish, formatElapsed, resetStopwatch, setMode, formatClock, initialState, isFinished, pause, remainingSec, resume, setPhase, start } from "./index";
 
 const T0 = 1_700_000_000_000;
 const min = (n: number) => n * 60_000;
@@ -132,6 +132,17 @@ describe("sound settings", () => {
       expect(back.state).toMatchObject({ stopwatch: false, plannedSec: 1500 });
       const running = start(m.state, T0);
       expect(setMode(running, m.cfg, "pomodoro").state).toBe(running);
+    });
+
+    it("keeps its time across stops all day and ends the saved session at the last stop", () => {
+      let s = start(initialState(SW), T0);
+      s = pause(s, T0 + min(30));
+      s = resume(s, T0 + min(120));
+      s = pause(s, T0 + min(150));
+      expect(elapsedSec(s, T0 + min(600))).toBe(3600); // stopped: nothing is lost, nothing is added
+      const r = finish(s, T0 + min(600), SW);
+      expect(r.session).toMatchObject({ actualSec: 3600, startedAt: T0, endedAt: T0 + min(150) });
+      expect(resetStopwatch(s, SW)).toMatchObject({ status: "idle", stopwatch: true, accumulatedMs: 0 });
     });
 
     it("formats hours", () => {

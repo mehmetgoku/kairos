@@ -7,6 +7,7 @@ import {
   initialState,
   isFinished,
   pause,
+  resetStopwatch,
   remainingSec,
   resume,
   setLabel,
@@ -149,6 +150,9 @@ export class TimerController {
     if (r.autoStart) next = start(next, now);
     await this.update(next);
   }
+
+  /** Throws away the stopwatch's time without saving it. */
+  resetStopwatch = () => this.update(resetStopwatch(this.snap.state, this.snap.cfg));
 
   dismissLastSession = () => this.set({ lastSession: null });
 

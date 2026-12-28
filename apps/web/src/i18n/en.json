@@ -85,9 +85,13 @@
     },
     "modeLabel": "Timer type",
     "modeLocked": "Stop the timer to switch",
-    "stopSave": "Stop & save",
     "startedAt": "Started {{time}}",
-    "stopwatchHint": "Counts up until you stop it. Saved as focus time when it runs for at least {{min}} min."
+    "stopwatchHint": "Start and stop as often as you like; the time stays and keeps adding up, even across the day. Press Save when you're done: the total is saved as focus time.",
+    "save": "Save",
+    "swStopped": "Stopped",
+    "swTooShort": "Count at least {{min}} min to save",
+    "swReset": "Reset",
+    "swResetAsk": "Throw away {{time}} without saving it?"
   },
   "tasks": {
     "newPlaceholder": "Add a task…",

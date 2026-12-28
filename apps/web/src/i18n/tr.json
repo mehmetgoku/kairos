@@ -85,9 +85,13 @@
     },
     "modeLabel": "Zamanlayıcı türü",
     "modeLocked": "Değiştirmek için zamanlayıcıyı durdur",
-    "stopSave": "Durdur ve kaydet",
     "startedAt": "Başlangıç {{time}}",
-    "stopwatchHint": "Sen durdurana kadar ileri sayar. En az {{min}} dk sürerse odak süresi olarak kaydedilir."
+    "stopwatchHint": "İstediğin kadar başlat ve durdur; süre kaybolmaz, gün boyu üstüne eklenir. Bitince Kaydet'e bas: toplam süre odak süresi olarak kaydedilir.",
+    "save": "Kaydet",
+    "swStopped": "Durduruldu",
+    "swTooShort": "Kaydetmek için en az {{min}} dk say",
+    "swReset": "Sıfırla",
+    "swResetAsk": "{{time}} kaydedilmeden silinsin mi?"
   },
   "tasks": {
     "newPlaceholder": "Görev ekle…",

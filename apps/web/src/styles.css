@@ -956,3 +956,5 @@ button.mm-title:hover { background: rgba(255, 255, 255, 0.06); }
 .mm-creating.sh-table { border: 2px dashed var(--accent-2); border-radius: 6px; }
 .mm-menu.mm-tablemenu { min-width: 220px; }
 .mm-menu.mm-tablemenu button { white-space: nowrap; }
+.timer.stopwatch .round.tint.stop { color: #fca5a5; background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.35); }
+.sw-reset { margin-top: -14px; }

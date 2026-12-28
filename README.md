@@ -33,7 +33,7 @@ on your device first; the cloud is only a sync channel.
 
 | | |
 |---|---|
-| **Focus timer** | Pomodoro cycles or a stopwatch that counts up until you stop it, editable durations (click the clock), long breaks, auto-start, a daily goal, end-of-session sounds, and a live countdown (or count-up) in the Mac menu bar that keeps running when the window is closed. |
+| **Focus timer** | Pomodoro cycles or a stopwatch you can start and stop all day and save when you choose, editable durations (click the clock), long breaks, auto-start, a daily goal, end-of-session sounds, and a live countdown (or count-up) in the Mac menu bar that keeps running when the window is closed. |
 | **Tasks** | Priorities, due dates, projects, sub-tasks, repeats and pomodoro estimates. Start a focus session straight from a task. |
 | **Habits** | Daily, specific weekdays, every N days, X per week or month, a day of the month, "first Monday of the month", yearly. Numeric targets (e.g. 20 pages), tolerance days with a reason, streaks. |
 | **Notes** | Markdown notes with folders, hashtags and pinning; session notes are linked to the focus session they came from. |

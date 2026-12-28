@@ -9,6 +9,7 @@ import { addNote } from "../data/notes";
 import { ClockEditor } from "../components/ClockEditor";
 import { Icon } from "../components/Icon";
 import { APP_NAME } from "../lib/brand";
+import { confirmAction } from "../lib/confirm";
 import { DURATION_LIMITS, PHASE_DURATION_KEY, phaseMinutes } from "../lib/durations";
 
 const PHASES: Phase[] = ["focus", "short", "long"];
@@ -119,7 +120,7 @@ export function Timer() {
           />}
           <div className="dial-sub">
             {sw ? (
-              state.status === "paused" ? t("timer.status.paused") : running ? t("timer.startedAt", { time: startedAt }) : t("timer.mode.stopwatch")
+              state.status === "paused" ? t("timer.swStopped") : running ? t("timer.startedAt", { time: startedAt }) : t("timer.mode.stopwatch")
             ) : running ? (
               <><Icon name="bell" size={16} />{endsAt}</>
             ) : state.status === "paused" ? (
@@ -131,14 +132,42 @@ export function Timer() {
         </div>
       </div>
 
-      <div className="ios-buttons">
-        <button className="round" disabled={idle} onClick={() => void timer.end()}>
-          {sw ? t("timer.stopSave") : state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
+      {sw ? (
+        // stopwatch: Start / Stop as often as you like (the time stays), Save when you choose
+        <div className="ios-buttons">
+          <button
+            className="round"
+            disabled={idle || counted < cfg.minRecordSec}
+            title={!idle && counted < cfg.minRecordSec ? t("timer.swTooShort", { min: Math.round(cfg.minRecordSec / 60) }) : undefined}
+            onClick={() => void timer.end()}
+          >
+            {t("timer.save")}
+          </button>
+          {running
+            ? <button className="round tint stop" onClick={() => void timer.pause()}>{t("timer.stop")}</button>
+            : <button className="round tint" onClick={() => void (idle ? timer.start(label.trim() || null) : timer.resume())}>{t("timer.start")}</button>}
+        </div>
+      ) : (
+        <div className="ios-buttons">
+          <button className="round" disabled={idle} onClick={() => void timer.end()}>
+            {state.phase === "focus" ? t("timer.stop") : t("timer.skip")}
+          </button>
+          {idle && <button className="round tint" onClick={() => void timer.start(label.trim() || null)}>{t("timer.start")}</button>}
+          {running && <button className="round tint" onClick={() => void timer.pause()}>{t("timer.pause")}</button>}
+          {state.status === "paused" && <button className="round tint" onClick={() => void timer.resume()}>{t("timer.resume")}</button>}
+        </div>
+      )}
+      {sw && state.status === "paused" && (
+        <button
+          className="btn sm sw-reset"
+          onClick={() =>
+            void confirmAction({ message: t("timer.swResetAsk", { time: clock }), confirmLabel: t("timer.swReset"), cancelLabel: t("common.cancel"), danger: true })
+              .then((ok) => { if (ok) void timer.resetStopwatch(); })
+          }
+        >
+          {t("timer.swReset")}
         </button>
-        {idle && <button className="round tint" onClick={() => void timer.start(label.trim() || null)}>{t("timer.start")}</button>}
-        {running && <button className="round tint" onClick={() => void timer.pause()}>{t("timer.pause")}</button>}
-        {state.status === "paused" && <button className="round tint" onClick={() => void timer.resume()}>{t("timer.resume")}</button>}
-      </div>
+      )}
 
       <div className="group">
         <label className="g-row">
