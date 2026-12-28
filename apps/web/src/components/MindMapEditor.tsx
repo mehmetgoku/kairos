@@ -22,12 +22,14 @@ import {
   type ShapeColor,
   type ShapeKind,
   type Side,
+  type Table,
   ALIGNS,
   ARROWS,
   FILLS,
   FONTS,
   FONT_SIZES,
   GEO_SHAPES,
+  MAX_CELL_TEXT,
   MAX_SHAPE_TEXT,
   MIND_COLORS,
   ROUTES,
@@ -38,12 +40,16 @@ import {
   STROKE_STYLES,
   TEXT_INSET,
   VALIGNS,
+  aabb,
+  addCol,
+  addRow,
   alignBoxes,
   arrowHead,
   arrowHeadAt,
   boundaryPoint,
   boundsOf,
   canReparent,
+  canRotate,
   childrenMap,
   clampFont,
   cloneItems,
@@ -52,7 +58,9 @@ import {
   distributeBoxes,
   encodeClip,
   encodeInk,
+  encodeTable,
   findRoot,
+  handleAngle,
   hasText,
   hitBox,
   inkPath,
@@ -63,17 +71,28 @@ import {
   linkPath,
   linksTouching,
   mindMapToMarkdown,
+  newTable,
   nextBranchColor,
+  normDeg,
   orderBetween,
-  resizeBox,
+  removeCol,
+  removeRow,
+  resizeCol,
+  resizeTurned,
+  rotatePoint,
   safeUrl,
+  setCell,
   segDist,
   shapeBox,
   shapePath,
   sideOf,
   simplifyLine,
+  snapAngle,
   snapMove,
   subtreeIds,
+  tableFromText,
+  tableOf,
+  tableText,
   uuidv7,
 } from "@focusdeck/core";
 import { Icon, type IconName } from "./Icon";
@@ -94,7 +113,9 @@ const SHAPE_ICON: Record<GeoShape, IconName> = {
   star: "star", parallelogram: "parallelogram", bubble: "bubble", blockArrow: "blockArrow", cylinder: "cylinder",
 };
 /** Single-key tools, as on other whiteboards (only while nothing is selected, since typing edits the selection). */
-const KEY_TOOLS: Record<string, Tool> = { v: "select", h: "hand", n: "sticky", t: "text", r: "rect", o: "ellipse", l: "link", p: "pen", e: "eraser", f: "frame" };
+const KEY_TOOLS: Record<string, Tool> = { v: "select", h: "hand", n: "sticky", t: "text", r: "rect", o: "ellipse", l: "link", p: "pen", e: "eraser", f: "frame", b: "table" };
+/** Items whose height grows with what is typed in them. */
+const grows = (k: ShapeKind) => (hasText(k) && k !== "frame") || k === "table";
 const WIDTHS = [1, 2, 4, 6, 8] as const;
 const PEN_WIDTHS = [2, 4, 8, 14] as const;
 
@@ -169,7 +190,12 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   /** Items being dragged together: how far they have moved so far (map units), and whether the tree goes along. */
   const [group, setGroup] = useState<{ dx: number; dy: number; tree: boolean; ids: Set<string> } | null>(null);
   const [marquee, setMarquee] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
-  const [editing, setEditing] = useState<{ id: string; text: string; selectAll: boolean } | null>(null);
+  /** What is being typed into: a node, shape or arrow label, or one cell of a table. */
+  const [editing, setEditing] = useState<{ id: string; text: string; selectAll: boolean; cell?: [number, number] } | null>(null);
+  /** The table cell last typed into, so the table menu knows which row and column to work on. */
+  const lastCell = useRef<{ id: string; r: number; c: number } | null>(null);
+  /** A table whose column is being resized (shown before it is saved). */
+  const [tableLive, setTableLive] = useState<{ id: string; t: Table } | null>(null);
   const fresh = useRef<string | null>(null); // a just-created node/shape; a node is dropped again if left empty
   const [tool, setTool] = useState<Tool>("select");
   const [shapeKind, setShapeKind] = useState<GeoShape>("rect");
@@ -240,7 +266,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   const [, bump] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number; drop: Drop } | null>(null);
-  const [live, setLive] = useState<({ id: string } & Rect) | null>(null); // a shape being moved or resized
+  const [live, setLive] = useState<({ id: string; rot?: number } & Rect) | null>(null); // a shape being moved, resized or turned
   const [linkDraft, setLinkDraft] = useState<{ from: string; x: number; y: number; over: string | null } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -332,12 +358,16 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   /** Where a shape is drawn (live while dragging) and its outline box (taller if its text overflows). */
   const shapeRect = (s: BoardShape): Rect =>
     live?.id === s.id ? live : group?.ids.has(s.id) ? { x: s.x + group.dx, y: s.y + group.dy, w: s.w, h: s.h } : s;
+  const rotOf = (s: BoardShape) => (live?.id === s.id && live.rot != null ? live.rot : s.rotation ?? 0);
   const boxOf = (id: string): Box | null => {
     const s = itemById.get(id);
     if (s?.kind === "shape") {
       const r = shapeRect(s);
-      const h = hasText(s.shape) && s.shape !== "frame" ? Math.max(r.h, sizes.get(id)?.h ?? 0) : r.h;
-      return shapeBox({ shape: s.shape, x: r.x, y: r.y - r.h / 2 + h / 2, w: r.w, h });
+      const h = grows(s.shape) ? Math.max(r.h, sizes.get(id)?.h ?? 0) : r.h;
+      // a taller item grows downwards along its own sides; it turns around its stored centre
+      const rot = rotOf(s);
+      const off = rotatePoint(0, (h - r.h) / 2, rot);
+      return shapeBox({ shape: s.shape, x: r.x + off.x, y: r.y + off.y, w: r.w, h, rotation: rot });
     }
     const p = layout.placed.get(id);
     return p && sizes.has(id) ? { x: p.x, y: p.y, w: p.w, h: p.h, outline: "rect" } : null;
@@ -346,10 +376,12 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   // ---------- view helpers ----------
   const contentBounds = () => {
     const b = layout.rootId ? { ...layout.bounds } : { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-    for (const s of shapes) {
+    for (const s0 of shapes) {
+      const bx = boxOf(s0.id);
+      const s = bx ? aabb(bx) : s0; // turned and grown items take up more room
       b.minX = Math.min(b.minX, s.x - s.w / 2);
       b.maxX = Math.max(b.maxX, s.x + s.w / 2);
-      b.minY = Math.min(b.minY, s.y - s.h / 2 - (s.shape === "frame" ? 30 : 0));
+      b.minY = Math.min(b.minY, s.y - s.h / 2 - (s0.shape === "frame" ? 30 : 0));
       b.maxY = Math.max(b.maxY, s.y + s.h / 2);
     }
     return b;
@@ -515,9 +547,23 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   const textOf = (id: string) => (byId.get(id)?.text ?? (itemById.get(id) as { text?: string } | undefined)?.text ?? "");
   const canEdit = (id: string) => {
     const s = shapeOf(id);
-    return exists(id) && (!s || (hasText(s.shape) && !s.locked));
+    return exists(id) && (!s || ((hasText(s.shape) || s.shape === "table") && !s.locked));
+  };
+  const startCell = (id: string, row: number, col: number, text?: string) => {
+    const s = shapeOf(id);
+    if (!s || s.locked || s.shape !== "table") return;
+    const tb = tableLive?.id === id ? tableLive.t : tableOf(s);
+    if (!tb.rows[row] || col < 0 || col >= tb.cols.length) return;
+    lastCell.current = { id, r: row, c: col };
+    setMenu(null);
+    setSelected(id);
+    setEditing({ id, text: text ?? tb.rows[row]![col]!, selectAll: text == null, cell: [row, col] });
   };
   const startEdit = (id: string, text?: string) => {
+    if (shapeOf(id)?.shape === "table") {
+      const c = lastCell.current?.id === id ? lastCell.current : { r: 0, c: 0 };
+      return startCell(id, c.r, c.c, text);
+    }
     if (!canEdit(id)) return;
     setMenu(null);
     setSelected(id);
@@ -577,6 +623,16 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     const extra: Partial<BoardShape> = size ? { w: Math.round(size.w), h: Math.round(size.h) } : {};
     if (kind === "frame") extra.text = t("mm.frameTitle", { n: frames.length + 1 });
     if (kind === "stamp") extra.text = stampChar;
+    if (kind === "table") {
+      const cols = size ? Math.max(1, Math.min(8, Math.round(size.w / 120))) : 3;
+      const rows = size ? Math.max(2, Math.min(20, Math.round(size.h / 40))) : 3;
+      extra.cells = encodeTable(newTable(rows, cols));
+      const item = makeShape(kind, at, extra);
+      spawnItem(item, false);
+      lastCell.current = { id: item.id, r: 0, c: 0 };
+      setEditing({ id: item.id, text: "", selectAll: false, cell: [0, 0] });
+      return;
+    }
     spawnItem(makeShape(kind, at, extra), hasText(kind) && kind !== "frame");
   };
 
@@ -706,6 +762,11 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     if (clip?.length) return spawnMany(cloneItems(clip, mapId, at, topZ(), uuidv7)).length > 0;
     const plain = text.trim();
     if (!plain) return false;
+    const tb = tableFromText(text);
+    if (tb) {
+      spawnMany([makeShape("table", at, { cells: encodeTable(tb), w: Math.min(1400, tb.cols.length * 150), h: tb.rows.length * 40 })]);
+      return true;
+    }
     spawnMany([makeShape("sticky", at, { text: plain.slice(0, MAX_SHAPE_TEXT) })]);
     return true;
   };
@@ -879,6 +940,12 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     const id = editing.id;
     finishing.current = id;
     const item = itemById.get(id);
+    if (editing.cell) {
+      setEditing(null);
+      canvasRef.current?.focus({ preventScroll: true });
+      if (item?.kind === "shape") void change(id, { cells: encodeTable(cellTyped(item, editing.cell)) });
+      return;
+    }
     const max = item ? MAX_SHAPE_TEXT : MAX_NODE_TEXT;
     const text = (editRef.current?.innerText ?? liveText.current).replace(/ /g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
     setEditing(null);
@@ -915,9 +982,36 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   finishRef.current = finishEdit;
   useEffect(() => () => finishRef.current(), []);
 
+  /** The table with the cell being typed into set to what is typed so far. */
+  const cellTyped = (s: BoardShape, [r, c]: [number, number]): Table => {
+    const text = (editRef.current?.innerText ?? liveText.current).replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_CELL_TEXT);
+    return setCell(tableOf(s), r, c, text);
+  };
+  /** Tab / Shift+Tab in a table: save this cell and go to the next (a new row after the last cell). */
+  const moveCell = (d: 1 | -1) => {
+    if (!editing?.cell) return;
+    const s = shapeOf(editing.id);
+    if (!s) return;
+    let tb = cellTyped(s, editing.cell);
+    const n = tb.cols.length;
+    let i = editing.cell[0] * n + editing.cell[1] + d;
+    if (i < 0) i = 0;
+    if (i >= tb.rows.length * n) tb = addRow(tb);
+    if (i >= tb.rows.length * n) i = tb.rows.length * n - 1;
+    finishing.current = editing.id; // the old cell's field goes away: its blur must not save again
+    void change(s.id, { cells: encodeTable(tb) });
+    const r = Math.floor(i / n), c = i % n;
+    lastCell.current = { id: s.id, r, c };
+    setEditing({ id: s.id, text: tb.rows[r]![c]!, selectAll: true, cell: [r, c] });
+  };
+
   const onEditKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     e.stopPropagation();
     if (e.nativeEvent.isComposing) return;
+    if (editing?.cell && e.key === "Tab") {
+      e.preventDefault();
+      return moveCell(e.shiftKey ? -1 : 1);
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       finishEdit(e.metaKey || e.ctrlKey ? "sibling" : undefined);
@@ -936,7 +1030,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     if (!q) return [] as string[];
     const out: string[] = [];
     for (const p of layout.placed.values()) if (byId.get(p.id)?.text.toLocaleLowerCase().includes(q)) out.push(p.id);
-    for (const s of shapes) if (hasText(s.shape) && s.text.toLocaleLowerCase().includes(q)) out.push(s.id);
+    for (const s of shapes) if ((hasText(s.shape) ? s.text : s.shape === "table" ? tableText(tableOf(s)) : "").toLocaleLowerCase().includes(q)) out.push(s.id);
     for (const l of links) if (l.text.toLocaleLowerCase().includes(q)) out.push(l.id);
     return out;
   }, [search?.q, layout, byId, shapes, links]);
@@ -1024,6 +1118,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     if (mod && key === "v") return schedulePaste();
     if (mod && key === "g") return e.preventDefault(), e.shiftKey ? ungroupSel() : groupSel();
     if (mod && e.shiftKey && key === "l") return e.preventDefault(), toggleLock(selection);
+    if (mod && e.shiftKey && key === "r") return e.preventDefault(), turnBy(selection, 90);
     if (mod && e.key === "]") return e.preventDefault(), toFront(selection);
     if (mod && e.key === "[") return e.preventDefault(), toBack(selection);
     if (e.key === " ") {
@@ -1116,8 +1211,10 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     pan?: { sx: number; sy: number; vx: number; vy: number; moved: boolean };
     pinch?: { d: number; mx: number; my: number; v: View };
     node?: { id: string; sx: number; sy: number; moved: boolean; wasSelected: boolean };
-    shape?: { id: string; sx: number; sy: number; orig: Rect; moved: boolean; wasSelected: boolean; others: CoreRect[]; mh: number };
-    resize?: { id: string; handle: Handle; sx: number; sy: number; orig: Rect; keep: boolean };
+    shape?: { id: string; sx: number; sy: number; orig: Rect; moved: boolean; wasSelected: boolean; others: CoreRect[]; mh: number; cell?: [number, number] };
+    resize?: { id: string; handle: Handle; sx: number; sy: number; orig: Rect; keep: boolean; rot: number };
+    rotate?: { id: string; c: Pt; a0: number; r0: number };
+    colDrag?: { id: string; i: number; sx: number; sy: number; table: Table; w: number; rot: number };
     link?: { from: string; sx: number; sy: number; moved: boolean; dir?: Dir };
     group?: { sx: number; sy: number; ids: string[]; moved: boolean; clickId: string; wasSelected: boolean; kind: GroupKind; start?: CoreRect; others: CoreRect[] };
     marquee?: { sx: number; sy: number; base: string[]; moved: boolean };
@@ -1140,7 +1237,8 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     const out: string[] = [];
     for (const sh of shapes) {
       if (sh.locked) continue;
-      const bx = boxOf(sh.id);
+      const b0 = boxOf(sh.id);
+      const bx = b0 && aabb(b0);
       if (bx && (sh.shape === "frame" ? encloses : overlaps)(bx.x, bx.y, bx.w, bx.h)) out.push(sh.id);
     }
     for (const pl of layout.placed.values()) if (overlaps(pl.x, pl.y, pl.w, pl.h)) out.push(pl.id);
@@ -1173,10 +1271,12 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     return null;
   };
   /** Drawings the eraser touches at a map point. */
-  const inkAt = (pt: Pt, radius: number): string[] => {
+  const inkAt = (pt0: Pt, radius: number): string[] => {
     const out: string[] = [];
     for (const s of shapes) {
       if (s.shape !== "ink" || s.locked) continue;
+      const q = s.rotation ? rotatePoint(pt0.x - s.x, pt0.y - s.y, -s.rotation) : null;
+      const pt = q ? { x: s.x + q.x, y: s.y + q.y } : pt0;
       if (Math.abs(pt.x - s.x) > s.w / 2 + radius || Math.abs(pt.y - s.y) > s.h / 2 + radius) continue;
       const pts = decodeInk(s.points, s.w, s.h).map((p) => ({ x: p.x + s.x - s.w / 2, y: p.y + s.y - s.h / 2 }));
       const r = radius + (s.strokeWidth ?? 3) / 2;
@@ -1282,7 +1382,8 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     if (g.pointers.size === 2) {
       const [a, b] = [...g.pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
       g.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, v: viewRef.current };
-      g.pan = g.node = g.shape = g.resize = g.link = g.group = g.marquee = g.create = g.ink = g.erase = undefined;
+      g.pan = g.node = g.shape = g.resize = g.rotate = g.colDrag = g.link = g.group = g.marquee = g.create = g.ink = g.erase = undefined;
+      setTableLive(null);
       clearTimeout(g.hold);
       setDrag(null);
       setLive(null);
@@ -1324,11 +1425,26 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       setErased(new Set(g.erase));
       return;
     }
+    const rotEl = target.closest<HTMLElement>("[data-rotate]");
+    if (rotEl) {
+      const s = shapeOf(rotEl.dataset.rotate!);
+      if (s && !s.locked) {
+        const c = { x: s.x, y: s.y }; // items turn around their stored centre
+        g.rotate = { id: s.id, c, a0: handleAngle(c, mp), r0: s.rotation ?? 0 };
+      }
+      return;
+    }
+    const colEl = target.closest<HTMLElement>("[data-colresize]");
+    if (colEl) {
+      const s = shapeOf(colEl.dataset.for!);
+      if (s && !s.locked) g.colDrag = { id: s.id, i: Number(colEl.dataset.colresize), sx: p.x, sy: p.y, table: tableOf(s), w: s.w, rot: s.rotation ?? 0 };
+      return;
+    }
     const handle = target.closest<HTMLElement>("[data-handle]");
     if (handle) {
       const id = handle.dataset.for!;
       const s = shapeOf(id);
-      if (s && !s.locked) g.resize = { id, handle: handle.dataset.handle as Handle, sx: p.x, sy: p.y, orig: shapeRect(s), keep: keepsAspect(s.shape) };
+      if (s && !s.locked) g.resize = { id, handle: handle.dataset.handle as Handle, sx: p.x, sy: p.y, orig: shapeRect(s), keep: keepsAspect(s.shape), rot: s.rotation ?? 0 };
       return;
     }
     const dot = target.closest<HTMLElement>("[data-connect]");
@@ -1398,7 +1514,8 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
         return startGroup(p, [id, ...contentsOf(id)], id, "frame", was);
       }
       const b = boxOf(id);
-      g.shape = { id, sx: p.x, sy: p.y, orig: shapeRect(s), moved: false, wasSelected: selected === id, others: snapTargets(new Set([id]), true), mh: b?.h ?? s.h };
+      const cellAt = target.closest<HTMLElement>("[data-cell]")?.dataset.cell?.split(",").map(Number) as [number, number] | undefined;
+      g.shape = { id, sx: p.x, sy: p.y, orig: shapeRect(s), moved: false, wasSelected: selected === id, others: snapTargets(new Set([id]), true), mh: b?.h ?? s.h, cell: cellAt };
       setSelected(id);
       return;
     }
@@ -1476,8 +1593,18 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       h = Math.max(h, g.create.kind === "text" ? 40 : 28);
       const sx = mp.x < a.x ? -1 : 1, sy = mp.y < a.y ? -1 : 1;
       setCreating({ kind: g.create.kind, x: a.x + (sx * w) / 2, y: a.y + (sy * h) / 2, w, h });
+    } else if (g.rotate) {
+      const ro = g.rotate;
+      const s = shapeOf(ro.id);
+      const raw = ro.r0 + handleAngle(ro.c, mp) - ro.a0;
+      // Shift turns in 15° steps; otherwise it settles on the right angles when close
+      if (s) setLive({ id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, rot: e.shiftKey ? snapAngle(raw, 15) : snapAngle(raw) });
+    } else if (g.colDrag) {
+      const c = g.colDrag;
+      const d = rotatePoint((p.x - c.sx) / k, (p.y - c.sy) / k, -c.rot);
+      setTableLive({ id: c.id, t: resizeCol(c.table, c.i, d.x, c.w) });
     } else if (g.resize) {
-      const r = resizeBox(g.resize.orig, g.resize.handle, (p.x - g.resize.sx) / k, (p.y - g.resize.sy) / k, g.resize.keep || e.shiftKey, g.resize.keep ? { w: 16, h: 16 } : undefined);
+      const r = resizeTurned(g.resize.orig, g.resize.rot, g.resize.handle, (p.x - g.resize.sx) / k, (p.y - g.resize.sy) / k, g.resize.keep || e.shiftKey, g.resize.keep ? { w: 16, h: 16 } : undefined);
       setLive({ id: g.resize.id, ...r });
     } else if (g.link) {
       if (!g.link.moved && Math.hypot(p.x - g.link.sx, p.y - g.link.sy) > 6) {
@@ -1573,6 +1700,17 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       }
       setCreating(null);
       setTool("select");
+    } else if (g.rotate) {
+      const ro = g.rotate;
+      g.rotate = undefined;
+      const rot = live?.id === ro.id ? live.rot : undefined;
+      setLive(null);
+      if (rot != null && !cancelled) void change(ro.id, { rotation: normDeg(rot) || null });
+    } else if (g.colDrag) {
+      const c = g.colDrag;
+      g.colDrag = undefined;
+      setTableLive(null);
+      if (tableLive?.id === c.id && !cancelled) void change(c.id, { cells: encodeTable(tableLive.t) });
     } else if (g.resize) {
       const r = g.resize;
       g.resize = undefined;
@@ -1605,7 +1743,10 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
         const now = Date.now();
         const dbl = g.lastTap && g.lastTap.id === s.id && now - g.lastTap.at < 350;
         g.lastTap = { id: s.id, at: now };
-        if (s.wasSelected || dbl) startEdit(s.id);
+        if (s.wasSelected || dbl) {
+          if (s.cell) startCell(s.id, s.cell[0], s.cell[1]);
+          else startEdit(s.id);
+        }
       }
     } else if (g.node) {
       const n = g.node;
@@ -1860,6 +2001,37 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   };
   const nodeDefaultSize = (p?: Placed) => (p?.depth === 0 ? 18 : p?.depth === 1 ? 15 : 14);
 
+  const renderTable = (s: BoardShape, r: Rect, grips: boolean) => {
+    const tb = tableLive?.id === s.id ? tableLive.t : tableOf(s);
+    const cell = editing?.id === s.id ? editing.cell : undefined;
+    let at = 0;
+    return (
+      <>
+        <table className={`mm-table${tb.header ? " hdr" : ""}`} style={{ height: r.h }}>
+          <colgroup>{tb.cols.map((w, i) => <col key={i} style={{ width: `${w * 100}%` }} />)}</colgroup>
+          <tbody>
+            {tb.rows.map((row, ri) => (
+              <tr key={ri}>
+                {row.map((text, ci) => {
+                  const ed = cell?.[0] === ri && cell[1] === ci;
+                  return (
+                    <td key={ci} data-cell={`${ri},${ci}`} className={ed ? "mm-editing" : undefined}>
+                      {ed ? editable(s.id, "") : <div className="mm-text">{text}</div>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {grips && tb.cols.slice(0, -1).map((w, i) => {
+          at += w;
+          return <span key={i} className="mm-colgrip" data-colresize={i} data-for={s.id} style={{ left: `${at * 100}%` }} title={t("mm.table.resizeCol")} />;
+        })}
+      </>
+    );
+  };
+
   const renderShape = (s: BoardShape) => {
     const r = shapeRect(s);
     const isEditing = editing?.id === s.id;
@@ -1870,7 +2042,9 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     const strokeHex = s.stroke === "none" ? null : SHAPE_HEX[s.stroke ?? s.color];
     const sw = s.strokeWidth ?? (s.shape === "frame" ? 1.5 : 2);
     const inset = TEXT_INSET[s.shape];
-    const shownH = hasText(s.shape) && s.shape !== "frame" ? Math.max(r.h, sizes.get(s.id)?.h ?? 0) : r.h;
+    const shownH = grows(s.shape) ? Math.max(r.h, sizes.get(s.id)?.h ?? 0) : r.h;
+    const rot = rotOf(s);
+    const turning = live?.id === s.id && live.rot != null;
     const hex = SHAPE_HEX[s.color];
     const style: CSSProperties & Record<string, string | number> = {
       left: r.x - r.w / 2, top: r.y - r.h / 2, width: r.w, minHeight: r.h,
@@ -1884,7 +2058,11 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       ...(s.valign ? { alignItems: s.valign === "top" ? "flex-start" : s.valign === "bottom" ? "flex-end" : "center" } : {}),
       ...(inset ? { padding: `${Math.round(inset[1] * r.h + 10)}px ${Math.round(inset[2] * r.w + 12)}px ${Math.round(inset[3] * r.h + 10)}px ${Math.round(inset[0] * r.w + 12)}px` } : {}),
     };
-    if (!hasText(s.shape)) style.height = r.h;
+    if (!hasText(s.shape) && s.shape !== "table") style.height = r.h;
+    if (rot) {
+      style.transform = `rotate(${rot}deg)`;
+      style.transformOrigin = `${r.w / 2}px ${r.h / 2}px`; // the stored centre, even when text makes it taller
+    }
     if (s.shape === "frame") {
       style.background = fill === "none" ? "transparent" : fill === "solid" ? tint(hex, 35) : undefined!;
       if (s.stroke != null || s.strokeStyle || s.strokeWidth) style.border = strokeHex ? `${sw}px ${s.strokeStyle ?? "solid"} ${tint(strokeHex, 60)}` : "none";
@@ -1894,7 +2072,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       if (s.stroke && s.stroke !== "none") style.border = `${sw}px ${s.strokeStyle ?? "solid"} ${strokeHex}`;
     }
     const cls = [
-      "mm-shape", `sh-${s.shape}`, geo ? "geo" : "", isSel ? "selected" : "", isEditing ? "mm-editing" : "",
+      "mm-shape", `sh-${s.shape}`, geo ? "geo" : "", isSel ? "selected" : "", isEditing && s.shape !== "table" ? "mm-editing" : "",
       linkTarget === s.id ? "link-target" : "", s.locked ? "locked" : "", searchHit === s.id ? "found" : "",
     ].filter(Boolean).join(" ");
     const ink = s.shape === "ink" ? inkPath(decodeInk(s.points, r.w, r.h)) : "";
@@ -1923,14 +2101,17 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
           </svg>
         )}
         {s.shape === "stamp" && <span className="mm-stamp" style={{ fontSize: Math.min(r.w, r.h) * 0.78 }}>{s.text}</span>}
+        {s.shape === "table" && renderTable(s, r, single && !isEditing && !s.locked && present == null)}
         {hasText(s.shape) && s.shape !== "frame" && (isEditing ? editable(s.id, t(s.shape === "sticky" ? "mm.stickyPlaceholder" : "mm.shapePlaceholder")) : <div className="mm-text">{s.text}</div>)}
         {s.url && !isEditing && (
           <a className="mm-url" href={s.url} target="_blank" rel="noopener noreferrer" title={s.url} onClick={(e) => e.stopPropagation()}><Icon name="link" size={14} /></a>
         )}
+        {turning && <span className="mm-angle" style={{ transform: `rotate(${-rot}deg)` }}>{Math.round(rot)}°</span>}
         {s.locked && isSel && <span className="mm-lockbadge" aria-label={t("mm.locked")}><Icon name="lock" size={13} /></span>}
         {single && !isEditing && !group && !s.locked && present == null && (
           <>
             {(["nw", "ne", "sw", "se"] as const).map((h) => <span key={h} className={`mm-handle ${h}`} data-handle={h} data-for={s.id} />)}
+            {canRotate(s.shape) && <span className="mm-rotate" data-rotate={s.id} title={t("mm.rotateHint")}><Icon name="rotate" size={13} /></span>}
             {s.shape !== "frame" && s.shape !== "ink" &&
               (["n", "e", "s", "w"] as const).map((d) => <span key={d} className={`mm-connect ${d}`} data-connect={s.id} data-dir={d} title={t("mm.connect")} />)}
           </>
@@ -1977,10 +2158,39 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       <button role="menuitem" onClick={() => (toFront([s.id]), setMenu(null))}><Icon name="front" size={18} />{t("mm.front")}<kbd>⌘]</kbd></button>
       <button role="menuitem" onClick={() => (toBack([s.id]), setMenu(null))}><Icon name="back" size={18} />{t("mm.back2")}<kbd>⌘[</kbd></button>
       <button role="menuitem" onClick={() => (duplicateMany([s.id]), setMenu(null))}><Icon name="copy" size={18} />{t("mm.duplicate")}<kbd>⌘D</kbd></button>
+      {canRotate(s.shape) && <button role="menuitem" onClick={() => turnBy([s.id], 90)}><Icon name="rotate" size={18} />{t("mm.rotate90")}<kbd>⇧⌘R</kbd></button>}
+      {!!s.rotation && <button role="menuitem" onClick={() => (turnBy([s.id], null), setMenu(null))}><Icon name="straighten" size={18} />{t("mm.straighten")}</button>}
       <button role="menuitem" onClick={() => (copySel(), setMenu(null))}><Icon name="paste" size={18} />{t("mm.copy")}<kbd>⌘C</kbd></button>
       {s.groupId && <button role="menuitem" onClick={() => (ungroupSel(), setMenu(null))}><Icon name="ungroup" size={18} />{t("mm.ungroup")}<kbd>⇧⌘G</kbd></button>}
     </div>
   );
+
+  const turnBy = (ids: string[], d: number | null) =>
+    void changeMany(ids.filter((id) => { const x = shapeOf(id); return x && canRotate(x.shape) && !x.locked; }), (r) => ({ rotation: d == null ? null : normDeg(Number(r.rotation ?? 0) + d) || null }));
+  const tableMenu = (s: BoardShape) => {
+    const tb = tableOf(s);
+    const c = lastCell.current?.id === s.id ? lastCell.current : { r: tb.rows.length - 1, c: tb.cols.length - 1 };
+    const r = Math.min(c.r, tb.rows.length - 1), col = Math.min(c.c, tb.cols.length - 1);
+    const put = (next: Table, cell?: { r: number; c: number }) => {
+      if (cell) lastCell.current = { id: s.id, ...cell };
+      void change(s.id, { cells: encodeTable(next) });
+    };
+    return (
+      <div className="mm-menu mm-tablemenu" role="menu">
+        <div className="mm-menu-label">{t("mm.table.at", { row: r + 1, col: col + 1 })}</div>
+        <button role="menuitem" onClick={() => put(addRow(tb, r), { r: r + 1, c: col })}><Icon name="rowAbove" size={18} />{t("mm.table.rowAbove")}</button>
+        <button role="menuitem" onClick={() => put(addRow(tb, r + 1))}><Icon name="rowBelow" size={18} />{t("mm.table.rowBelow")}</button>
+        <button role="menuitem" onClick={() => put(addCol(tb, col), { r, c: col + 1 })}><Icon name="colLeft" size={18} />{t("mm.table.colLeft")}</button>
+        <button role="menuitem" onClick={() => put(addCol(tb, col + 1))}><Icon name="colRight" size={18} />{t("mm.table.colRight")}</button>
+        <div className="mm-menu-sep" />
+        <button role="menuitem" disabled={tb.rows.length < 2} onClick={() => put(removeRow(tb, r), { r: Math.max(0, r - 1), c: col })}><Icon name="trash" size={18} />{t("mm.table.deleteRow")}</button>
+        <button role="menuitem" disabled={tb.cols.length < 2} onClick={() => put(removeCol(tb, col), { r, c: Math.max(0, col - 1) })}><Icon name="trash" size={18} />{t("mm.table.deleteCol")}</button>
+        <div className="mm-menu-sep" />
+        <button role="menuitem" aria-checked={tb.header} onClick={() => put({ ...tb, header: !tb.header })}><Icon name={tb.header ? "check" : "table"} size={18} />{t("mm.table.header")}</button>
+        <button role="menuitem" onClick={() => put({ ...tb, cols: tb.cols.map(() => 1 / tb.cols.length) })}><Icon name="distH" size={18} />{t("mm.table.evenCols")}</button>
+      </div>
+    );
+  };
 
   const shapeBar = (s: BoardShape) => {
     const ids = [s.id];
@@ -2007,7 +2217,8 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
         {s.shape === "ink" && menuBtn("width", <Icon name="pen" />, t("mm.thickness"), () => (
           <div className="mm-menu mm-stack">{seg(PEN_WIDTHS, s.strokeWidth ?? 4, (v) => void change(s.id, { strokeWidth: s.brush === "marker" ? v * 3 : v }), (v) => <span className="mm-widthsample" style={{ height: Math.min(v, 12) }} />, (v) => `${v}px`)}</div>
         ))}
-        {text && menuBtn("font", <Icon name="font" />, t("mm.text"), () => textMenu(s, ids, s.shape === "text" ? 18 : s.shape === "sticky" ? 17 : s.shape === "frame" ? 14 : 16, s.shape !== "frame"))}
+        {s.shape === "table" && menuBtn("table", <Icon name="table" />, t("mm.table.menu"), () => tableMenu(s))}
+        {(text || s.shape === "table") && menuBtn("font", <Icon name="font" />, t("mm.text"), () => textMenu(s, ids, s.shape === "text" ? 18 : s.shape === "sticky" ? 17 : s.shape === "frame" ? 14 : s.shape === "table" ? 15 : 16, s.shape !== "frame"))}
         {s.shape !== "frame" && s.shape !== "ink" && <button className="mm-tool hide-xs" onClick={(e) => beginLink(s.id, local(e))} title={t("mm.connect")}><Icon name="arrow" /><span>{t("mm.arrow")}</span></button>}
         <button className="mm-tool hide-xs" onClick={() => toggleLock(ids)} title={`${t("mm.lock")} (⇧⌘L)`}><Icon name="lock" /><span>{t("mm.lock")}</span></button>
         {menuBtn("more", <Icon name="more" />, t("mm.more"), () => moreMenu(s))}
@@ -2121,7 +2332,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     setMenu(null);
     const order = [...frames, ...shapes.filter((s) => s.shape !== "frame")];
     const scene: Scene = {
-      shapes: order.map((s) => ({ s, h: hasText(s.shape) && s.shape !== "frame" ? Math.max(s.h, sizes.get(s.id)?.h ?? 0) : s.h })),
+      shapes: order.map((s) => ({ s, h: grows(s.shape) ? Math.max(s.h, sizes.get(s.id)?.h ?? 0) : s.h })),
       links: drawn.map(({ l, path }) => ({ path, color: l.color ? SHAPE_HEX[l.color] : LINK_DEFAULT, width: l.width ?? 2, dashed: l.dashed, arrow: l.arrow, text: l.text })),
       edges: layout.edges.flatMap((ed) => {
         const a = layout.placed.get(ed.from), b = layout.placed.get(ed.to);
@@ -2379,7 +2590,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
           <button className="mm-icon" onClick={() => setMenu(menu === "help" ? null : "help")} aria-label={t("mm.shortcuts")} aria-expanded={menu === "help"}>?</button>
           {menu === "help" && (
             <div className="mm-menu mm-help">
-              {(["tools", "tab", "enter", "type", "f2", "space", "del", "arrows", "drag", "shapes", "connect", "grow", "multi", "selectAll", "copy", "dup", "group", "lock", "order", "snap", "pen", "frames", "search", "pan", "undo", "zoom", "fit"] as const).map((k) => (
+              {(["tools", "tab", "enter", "type", "f2", "space", "del", "arrows", "drag", "shapes", "connect", "grow", "multi", "selectAll", "copy", "dup", "group", "lock", "rotate", "order", "snap", "pen", "frames", "table", "search", "pan", "undo", "zoom", "fit"] as const).map((k) => (
                 <div key={k} className="mm-help-row"><kbd>{t(`mm.keys.${k}.k`)}</kbd><span>{t(`mm.keys.${k}.d`)}</span></div>
               ))}
             </div>
@@ -2425,7 +2636,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
           <Icon name={isGeo(tool as ShapeKind) ? SHAPE_ICON[tool as GeoShape] : "shapes"} />
         </button>
         {(
-          [["link", "arrow", "L"], ["pen", "pen", "P"], ["frame", "frame", "F"]] as [Tool, IconName, string][]
+          [["link", "arrow", "L"], ["pen", "pen", "P"], ["frame", "frame", "F"], ["table", "table", "B"]] as [Tool, IconName, string][]
         ).map(([tl, icon, k]) => (
           <button key={tl} className={`mm-icon${tool === tl || (tl === "pen" && tool === "eraser") ? " on" : ""}`} aria-pressed={tool === tl}
             aria-label={t(`mm.tool.${tl}`)} title={`${t(`mm.tool.${tl}`)} (${k})`} onClick={() => pickTool(tool === tl ? "select" : tl)}>
@@ -2542,6 +2753,12 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
                   <div className="mm-menu-sep" />
                   <button role="menuitem" onClick={() => (toFront(selection), setCtxMenu(null))}><Icon name="front" size={18} />{t("mm.front")}<kbd>⌘]</kbd></button>
                   <button role="menuitem" onClick={() => (toBack(selection), setCtxMenu(null))}><Icon name="back" size={18} />{t("mm.back2")}<kbd>⌘[</kbd></button>
+                  {selection.some((id) => { const x = shapeOf(id); return x && canRotate(x.shape); }) && (
+                    <button role="menuitem" onClick={() => (turnBy(selection, 90), setCtxMenu(null))}><Icon name="rotate" size={18} />{t("mm.rotate90")}<kbd>⇧⌘R</kbd></button>
+                  )}
+                  {selection.some((id) => shapeOf(id)?.rotation) && (
+                    <button role="menuitem" onClick={() => (turnBy(selection, null), setCtxMenu(null))}><Icon name="straighten" size={18} />{t("mm.straighten")}</button>
+                  )}
                   {selection.filter((id) => shapeOf(id)).length > 1 && <button role="menuitem" onClick={() => (groupSel(), setCtxMenu(null))}><Icon name="group" size={18} />{t("mm.group")}<kbd>⌘G</kbd></button>}
                   {selection.some((id) => shapeOf(id)?.groupId) && <button role="menuitem" onClick={() => (ungroupSel(), setCtxMenu(null))}><Icon name="ungroup" size={18} />{t("mm.ungroup")}<kbd>⇧⌘G</kbd></button>}
                   <button role="menuitem" onClick={() => (toggleLock(selection), setCtxMenu(null))}>
@@ -2583,6 +2800,36 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
 }
 
 /** Small static preview of a map for the list (estimated node sizes, no measuring). */
+/** One board item in a map's thumbnail. */
+function previewShape(s: BoardShape): ReactNode {
+  const x = s.x - s.w / 2, y = s.y - s.h / 2;
+  const c = SHAPE_HEX[s.color];
+  if (s.shape === "table") {
+    const tb = tableOf(s);
+    const rh = s.h / tb.rows.length;
+    let at = x;
+    return (
+      <g key={s.id}>
+        <rect x={x} y={y} width={s.w} height={s.h} fill={`${c}22`} stroke={`${c}aa`} strokeWidth={3} />
+        {tb.header && <rect x={x} y={y} width={s.w} height={rh} fill={`${c}55`} />}
+        {tb.rows.slice(1).map((_, i) => <line key={`r${i}`} x1={x} x2={x + s.w} y1={y + rh * (i + 1)} y2={y + rh * (i + 1)} stroke={`${c}88`} strokeWidth={2} />)}
+        {tb.cols.slice(0, -1).map((w, i) => { at += w * s.w; return <line key={`c${i}`} x1={at} x2={at} y1={y} y2={y + s.h} stroke={`${c}88`} strokeWidth={2} />; })}
+      </g>
+    );
+  }
+  if (s.shape === "frame") return <rect key={s.id} x={x} y={y} width={s.w} height={s.h} rx={6} fill={`${c}14`} stroke={`${c}88`} strokeWidth={3} />;
+  if (s.shape === "image") return s.src ? <image key={s.id} href={s.src} x={x} y={y} width={s.w} height={s.h} preserveAspectRatio="none" /> : null;
+  if (s.shape === "ink") return <path key={s.id} transform={`translate(${x} ${y})`} d={inkPath(decodeInk(s.points, s.w, s.h))} fill="none" stroke={c} strokeWidth={(s.strokeWidth ?? 3) * 1.5} strokeLinecap="round" opacity={s.brush === "marker" ? 0.45 : 1} />;
+  if (s.shape === "stamp") return <text key={s.id} x={s.x} y={s.y} fontSize={Math.min(s.w, s.h) * 0.78} textAnchor="middle" dominantBaseline="central">{s.text}</text>;
+  if (s.shape === "sticky" || s.shape === "text")
+    return <rect key={s.id} x={x} y={y} width={s.w} height={s.h} rx={4} fill={s.shape === "sticky" ? STICKY_HEX[s.color] : "none"} stroke="none" />;
+  const fill = s.fill ?? "tint";
+  return (
+    <path key={s.id} transform={`translate(${x} ${y})`} d={shapePath(s.shape, s.w, s.h)}
+      fill={fill === "none" ? "none" : fill === "solid" ? c : `${c}33`} stroke={s.stroke === "none" ? "none" : SHAPE_HEX[s.stroke ?? s.color]} strokeWidth={3} />
+  );
+}
+
 export function MindMapPreview({ nodes, shapes = [] }: { nodes: MindNode[]; shapes?: BoardShape[] }) {
   const lay = useMemo(() => {
     const sizes = new Map(nodes.map((n) => [n.id, { w: Math.min(220, 28 + n.text.length * 7.2), h: n.parentId == null ? 44 : 30 }]));
@@ -2592,7 +2839,8 @@ export function MindMapPreview({ nodes, shapes = [] }: { nodes: MindNode[]; shap
   if (!root && !shapes.length) return <div className="mm-preview empty" />;
   const b = { ...lay.bounds };
   if (!root) Object.assign(b, { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
-  for (const s of shapes) {
+  for (const s0 of shapes) {
+    const s = aabb({ x: s0.x, y: s0.y, w: s0.w, h: s0.h, rot: s0.rotation });
     b.minX = Math.min(b.minX, s.x - s.w / 2); b.maxX = Math.max(b.maxX, s.x + s.w / 2);
     b.minY = Math.min(b.minY, s.y - s.h / 2); b.maxY = Math.max(b.maxY, s.y + s.h / 2);
   }
@@ -2601,19 +2849,8 @@ export function MindMapPreview({ nodes, shapes = [] }: { nodes: MindNode[]; shap
   return (
     <svg className="mm-preview" viewBox={`${b.minX - pad} ${b.minY - pad} ${b.maxX - b.minX + pad * 2} ${b.maxY - b.minY + pad * 2}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       {ordered.map((s) => {
-        const x = s.x - s.w / 2, y = s.y - s.h / 2;
-        const c = SHAPE_HEX[s.color];
-        if (s.shape === "frame") return <rect key={s.id} x={x} y={y} width={s.w} height={s.h} rx={6} fill={`${c}14`} stroke={`${c}88`} strokeWidth={3} />;
-        if (s.shape === "image") return s.src ? <image key={s.id} href={s.src} x={x} y={y} width={s.w} height={s.h} preserveAspectRatio="none" /> : null;
-        if (s.shape === "ink") return <path key={s.id} transform={`translate(${x} ${y})`} d={inkPath(decodeInk(s.points, s.w, s.h))} fill="none" stroke={c} strokeWidth={(s.strokeWidth ?? 3) * 1.5} strokeLinecap="round" opacity={s.brush === "marker" ? 0.45 : 1} />;
-        if (s.shape === "stamp") return <text key={s.id} x={s.x} y={s.y} fontSize={Math.min(s.w, s.h) * 0.78} textAnchor="middle" dominantBaseline="central">{s.text}</text>;
-        if (s.shape === "sticky" || s.shape === "text")
-          return <rect key={s.id} x={x} y={y} width={s.w} height={s.h} rx={4} fill={s.shape === "sticky" ? STICKY_HEX[s.color] : "none"} stroke="none" />;
-        const fill = s.fill ?? "tint";
-        return (
-          <path key={s.id} transform={`translate(${x} ${y})`} d={shapePath(s.shape, s.w, s.h)}
-            fill={fill === "none" ? "none" : fill === "solid" ? c : `${c}33`} stroke={s.stroke === "none" ? "none" : SHAPE_HEX[s.stroke ?? s.color]} strokeWidth={3} />
-        );
+        const el = previewShape(s);
+        return el && s.rotation ? <g key={s.id} transform={`rotate(${s.rotation} ${s.x} ${s.y})`}>{el}</g> : el;
       })}
       {lay.edges.map((e) => {
         const a = lay.placed.get(e.from), bb = lay.placed.get(e.to);

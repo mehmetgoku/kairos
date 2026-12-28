@@ -621,6 +621,14 @@
       "search": {
         "k": "⌘F",
         "d": "Search the board"
+      },
+      "rotate": {
+        "k": "⇧⌘R · round handle",
+        "d": "Rotate 90° · drag the handle under an item to turn it freely"
+      },
+      "table": {
+        "k": "B · Tab in a cell",
+        "d": "Add a table · go to the next cell (a new row after the last)"
       }
     },
     "tpl": {
@@ -668,7 +676,8 @@
       "shapes": "Shapes",
       "pen": "Pen",
       "eraser": "Eraser",
-      "ink": "Drawing"
+      "ink": "Drawing",
+      "table": "Table"
     },
     "placeHint": "Click anywhere on the board to place a {{shape}}. Esc cancels.",
     "linkStart": "Press on a shape or node and drag to another one (or click one, then the other).",
@@ -880,6 +889,22 @@
         "first": "First thought"
       }
     },
-    "boardTemplates": "Board templates:"
+    "boardTemplates": "Board templates:",
+    "rotateHint": "Drag to turn (Shift: 15° steps)",
+    "rotate90": "Rotate 90°",
+    "straighten": "Straighten",
+    "table": {
+      "menu": "Table",
+      "at": "Row {{row}}, column {{col}}",
+      "rowAbove": "Add row above",
+      "rowBelow": "Add row below",
+      "colLeft": "Add column left",
+      "colRight": "Add column right",
+      "deleteRow": "Delete row",
+      "deleteCol": "Delete column",
+      "header": "Header row",
+      "evenCols": "Even column widths",
+      "resizeCol": "Drag to change the column width"
+    }
   }
 }

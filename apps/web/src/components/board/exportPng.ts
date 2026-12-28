@@ -9,6 +9,7 @@ import {
   inkPath,
   isGeo,
   shapePath,
+  tableOf,
 } from "@focusdeck/core";
 import { BOARD_BG, FONT_CSS, INK_DARK, SHAPE_HEX, STICKY_HEX } from "./colors";
 
@@ -111,6 +112,51 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 const dash = (style: string | null | undefined, w: number) => (style === "dashed" ? [w * 4, w * 3] : style === "dotted" ? [0.1, w * 2.4] : []);
 
+function drawTable(ctx: CanvasRenderingContext2D, s: BoardShape, x: number, y: number, hh: number) {
+  const tb = tableOf(s);
+  const c = SHAPE_HEX[s.color];
+  const size = s.fontSize ?? 15, lh = size * 1.35, padX = 9, padY = 7;
+  const widths = tb.cols.map((f) => f * s.w);
+  // each row is as tall as its tallest cell; any room left (the table's own height) is shared out
+  ctx.font = `${s.bold ? 700 : 500} ${size}px ${fontFamily(s.fontFamily)}`;
+  const need = tb.rows.map((row) => Math.max(lh + padY * 2, ...row.map((t, i) => wrap(ctx, t, widths[i]! - padX * 2).length * lh + padY * 2)));
+  const extra = Math.max(0, hh - need.reduce((a, b) => a + b, 0)) / tb.rows.length;
+  const heights = need.map((h) => h + extra);
+  const total = heights.reduce((a, b) => a + b, 0);
+  ctx.fillStyle = mix(c, 0.1);
+  roundRect(ctx, x, y, s.w, total, 6);
+  ctx.fill();
+  let ty = y;
+  tb.rows.forEach((row, ri) => {
+    const head = tb.header && ri === 0;
+    if (head) {
+      ctx.fillStyle = mix(c, 0.3);
+      ctx.fillRect(x, ty, s.w, heights[ri]!);
+    }
+    let tx = x;
+    row.forEach((text, ci) => {
+      drawText(ctx, text, tx + padX, ty + padY, widths[ci]! - padX * 2, heights[ri]! - padY * 2, {
+        size, family: s.fontFamily, weight: head || s.bold ? 650 : 500, italic: s.italic, underline: s.underline, strike: s.strike,
+        color: s.textColor ? SHAPE_HEX[s.textColor] : "#e2e8f0", align: s.align ?? "left", valign: "top",
+      });
+      tx += widths[ci]!;
+    });
+    ty += heights[ri]!;
+  });
+  ctx.strokeStyle = mix(c, 0.55, 1);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  let gy = y;
+  for (const h of heights.slice(0, -1)) (gy += h), ctx.moveTo(x, gy), ctx.lineTo(x + s.w, gy);
+  let gx = x;
+  for (const w of widths.slice(0, -1)) (gx += w), ctx.moveTo(gx, y), ctx.lineTo(gx, y + total);
+  ctx.stroke();
+  ctx.strokeStyle = c;
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, x, y, s.w, total, 6);
+  ctx.stroke();
+}
+
 /** Draws the board into a PNG (2× for sharpness, smaller for very large boards). */
 export async function renderScenePng(scene: Scene, pad = 48): Promise<Blob | null> {
   const { minX, minY, maxX, maxY } = scene.bounds;
@@ -143,7 +189,15 @@ export async function renderScenePng(scene: Scene, pad = 48): Promise<Blob | nul
         align: s.align ?? def.align ?? "center", valign: s.valign ?? def.valign ?? "middle",
       });
     ctx.save();
-    if (s.shape === "frame") {
+    if (s.rotation) {
+      // turned around the stored centre, as on the board
+      ctx.translate(s.x, s.y);
+      ctx.rotate((s.rotation * Math.PI) / 180);
+      ctx.translate(-s.x, -s.y);
+    }
+    if (s.shape === "table") {
+      drawTable(ctx, s, x, y, hh);
+    } else if (s.shape === "frame") {
       ctx.fillStyle = s.fill === "none" ? "transparent" : s.fill === "solid" ? mix(c, 0.35) : mix(c, 0.08, 0.6);
       roundRect(ctx, x, y, s.w, s.h, 6);
       ctx.fill();

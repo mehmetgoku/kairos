@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as V3 from "./board";
 import {
   type Box,
   type BoardLink,
@@ -177,5 +178,75 @@ describe("board v2", () => {
     expect(a.groupId).toBe(b.groupId);
     expect(a.groupId).not.toBe("g");
     expect(link).toMatchObject({ fromId: a.id, toId: b.id, mapId: "m2" });
+  });
+});
+
+describe("board v3: rotation and tables", () => {
+  const base = { id: "s", kind: "shape", mapId: "m", shape: "rect", x: 0, y: 0, w: 200, h: 100 };
+
+  it("stores rotation in range and never on frames", () => {
+    expect(V3.parseShape({ ...base, rotation: 270 })?.rotation).toBe(-90);
+    expect(V3.parseShape({ ...base, rotation: 0 })?.rotation).toBeNull();
+    expect(V3.parseShape({ ...base, shape: "frame", rotation: 30 })?.rotation).toBeNull();
+    expect(V3.parseShape({ ...base, rotation: "x" })?.rotation).toBeNull();
+  });
+
+  it("hit tests and attaches arrows on the turned outline", () => {
+    const b = V3.shapeBox({ shape: "rect", x: 0, y: 0, w: 200, h: 20, rotation: 90 });
+    expect(V3.hitBox(b, { x: 0, y: 90 }, 0)).toBe(true); // now tall
+    expect(V3.hitBox(b, { x: 90, y: 0 }, 0)).toBe(false);
+    const p = V3.boundaryPoint(b, { x: 0, y: 500 });
+    expect(p.x).toBeCloseTo(0);
+    expect(p.y).toBeCloseTo(100);
+    expect(V3.aabb({ x: 0, y: 0, w: 200, h: 20, rot: 90 })).toMatchObject({ w: expect.closeTo(20), h: expect.closeTo(200) });
+    expect(V3.boundsOf([{ x: 0, y: 0, w: 200, h: 20, rot: 90 }])).toMatchObject({ minY: expect.closeTo(-100), maxX: expect.closeTo(10) });
+  });
+
+  it("angles and snapping", () => {
+    expect(V3.handleAngle({ x: 0, y: 0 }, { x: 0, y: -10 })).toBe(0);
+    expect(V3.handleAngle({ x: 0, y: 0 }, { x: 10, y: 0 })).toBe(90);
+    expect(V3.handleAngle({ x: 0, y: 0 }, { x: -10, y: 0 })).toBe(-90);
+    expect(V3.snapAngle(92)).toBe(90);
+    expect(V3.snapAngle(80)).toBe(80);
+    expect(V3.snapAngle(37, 15)).toBe(30);
+    expect(V3.normDeg(540)).toBe(180);
+  });
+
+  it("resizes a turned item along its own sides, keeping the opposite corner", () => {
+    // turned 90°: its own "right" points down the screen
+    const r = V3.resizeTurned({ x: 0, y: 0, w: 200, h: 100 }, 90, "se", 0, 50);
+    expect(r.w).toBeCloseTo(250);
+    expect(r.h).toBeCloseTo(100);
+    // the nw corner (local -100,-50 → world 50,-100) stays put
+    const nw = V3.rotatePoint(-r.w / 2, -r.h / 2, 90);
+    expect(r.x + nw.x).toBeCloseTo(50);
+    expect(r.y + nw.y).toBeCloseTo(-100);
+  });
+
+  it("tables: edit, add, remove, resize, round-trip", () => {
+    let t = V3.newTable(2, 2);
+    t = V3.setCell(t, 0, 1, "B");
+    t = V3.addRow(t, 1);
+    t = V3.addCol(t);
+    expect(t.rows).toEqual([["", "B", ""], ["", "", ""], ["", "", ""]]);
+    expect(t.cols.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    t = V3.removeCol(t, 0);
+    t = V3.removeRow(t, 2);
+    expect(t.rows).toEqual([["B", ""], ["", ""]]);
+    const wide = V3.resizeCol(t, 0, 1000, 400);
+    expect(wide.cols[1]! * 400).toBeCloseTo(V3.MIN_COL);
+    const back = V3.parseTable(V3.encodeTable(wide));
+    expect(back?.rows).toEqual(t.rows);
+    expect(back?.header).toBe(true);
+    expect(V3.removeRow(V3.newTable(1, 1), 0).rows.length).toBe(1);
+  });
+
+  it("tables: repairs stored cells and reads spreadsheet text", () => {
+    const t = V3.parseTable(JSON.stringify({ r: [["a", 5], ["b"]], h: false, w: [1, -1] }));
+    expect(t).toEqual({ rows: [["a", ""], ["b", ""]], header: false, cols: [0.5, 0.5] });
+    expect(V3.parseTable("nope")).toBeNull();
+    expect(V3.parseShape({ ...base, shape: "table", cells: "{bad" })?.cells).toBeNull();
+    expect(V3.tableFromText("Name\tAge\nAda\t36\n")?.rows).toEqual([["Name", "Age"], ["Ada", "36"]]);
+    expect(V3.tableFromText("just text")).toBeNull();
   });
 });

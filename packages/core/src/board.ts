@@ -8,7 +8,7 @@
 export const SHAPES = [
   "sticky", "rect", "round", "ellipse", "diamond", "text",
   "triangle", "hexagon", "star", "parallelogram", "bubble", "blockArrow", "cylinder",
-  "frame", "image", "ink", "stamp",
+  "frame", "image", "ink", "stamp", "table",
 ] as const;
 export type ShapeKind = (typeof SHAPES)[number];
 /** Shapes drawn as an outline (an SVG path) with text inside. */
@@ -16,7 +16,9 @@ export const GEO_SHAPES = ["rect", "round", "ellipse", "diamond", "triangle", "h
 export type GeoShape = (typeof GEO_SHAPES)[number];
 export const isGeo = (k: ShapeKind): k is GeoShape => (GEO_SHAPES as readonly string[]).includes(k);
 /** Items whose text the user types into (images, drawings and stamps have none; a frame's text is its title). */
-export const hasText = (k: ShapeKind) => k !== "image" && k !== "ink" && k !== "stamp";
+export const hasText = (k: ShapeKind) => k !== "image" && k !== "ink" && k !== "stamp" && k !== "table";
+/** Items that can be turned (frames stay square to the board so their contents stay inside). */
+export const canRotate = (k: ShapeKind) => k !== "frame";
 /** Items that keep their proportions when resized. */
 export const keepsAspect = (k: ShapeKind) => k === "image" || k === "stamp";
 
@@ -74,12 +76,13 @@ export const SHAPE_DEFAULT_SIZE: Record<ShapeKind, { w: number; h: number }> = {
   image: { w: 320, h: 220 },
   ink: { w: 100, h: 100 },
   stamp: { w: 64, h: 64 },
+  table: { w: 360, h: 120 },
 };
 
 export const SHAPE_DEFAULT_COLOR: Record<ShapeKind, ShapeColor> = {
   sticky: "yellow", rect: "blue", round: "teal", ellipse: "purple", diamond: "orange", text: "white",
   triangle: "green", hexagon: "teal", star: "yellow", parallelogram: "pink", bubble: "white", blockArrow: "orange", cylinder: "gray",
-  frame: "gray", image: "gray", ink: "white", stamp: "yellow",
+  frame: "gray", image: "gray", ink: "white", stamp: "yellow", table: "blue",
 };
 
 export interface BoardShape {
@@ -122,6 +125,10 @@ export interface BoardShape {
   /** A drawing: points "x,y x,y …" scaled to 0–1000 across the item's box. */
   points?: string | null;
   brush?: Brush | null;
+  /** Turned clockwise around its centre, in degrees (-180..180]. */
+  rotation?: number | null;
+  /** A table's cells (see encodeTable). */
+  cells?: string | null;
 }
 
 export interface BoardLink {
@@ -199,6 +206,8 @@ export function parseShape(r: Record<string, unknown>): BoardShape | null {
     src: shape === "image" ? safeImage(r.src) : null,
     points: shape === "ink" ? str(r.points, MAX_INK_CHARS) : null,
     brush: shape === "ink" ? maybe(BRUSHES, r.brush) : null,
+    rotation: canRotate(shape) && typeof r.rotation === "number" && Number.isFinite(r.rotation) ? normDeg(r.rotation) || null : null,
+    cells: shape === "table" ? (str(r.cells, MAX_TABLE_CHARS) && parseTable(r.cells) ? (r.cells as string) : null) : null,
   };
   return s;
 }
@@ -248,20 +257,66 @@ export interface Box {
   outline: "rect" | "ellipse" | "diamond" | "poly";
   /** For "poly": the outline in a unit box. */
   poly?: [number, number][];
+  /** Turned clockwise by this many degrees around (x, y). */
+  rot?: number | null;
 }
+
+/** An angle in degrees in (-180, 180], rounded to a tenth. */
+export function normDeg(d: number): number {
+  let a = ((d % 360) + 360) % 360;
+  if (a > 180) a -= 360;
+  return Math.round(a * 10) / 10;
+}
+const rotate = (x: number, y: number, deg: number): Pt => {
+  if (!deg) return { x, y };
+  const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+  return { x: x * c - y * s, y: x * s + y * c };
+};
+/** The point in the box's own (unturned) frame. */
+const toLocal = (b: { x: number; y: number; rot?: number | null }, p: Pt): Pt => {
+  if (!b.rot) return p;
+  const q = rotate(p.x - b.x, p.y - b.y, -b.rot);
+  return { x: b.x + q.x, y: b.y + q.y };
+};
+const toWorld = (b: { x: number; y: number; rot?: number | null }, p: Pt): Pt => {
+  if (!b.rot) return p;
+  const q = rotate(p.x - b.x, p.y - b.y, b.rot);
+  return { x: b.x + q.x, y: b.y + q.y };
+};
+/** The upright box that holds a turned one. */
+export function aabb<T extends { x: number; y: number; w: number; h: number; rot?: number | null }>(r: T): T {
+  if (!r.rot) return r;
+  const a = (r.rot * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  return { ...r, w: r.w * c + r.h * s, h: r.w * s + r.h * c, rot: null };
+}
+
+/** The angle (degrees, clockwise from straight up) of p seen from the centre c: what a rotate handle above the item sets. */
+export function handleAngle(c: Pt, p: Pt): number {
+  return normDeg((Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI + 90);
+}
+/** Snaps a rotation: to `step` degrees when given, otherwise only near the right angles. */
+export function snapAngle(d: number, step?: number): number {
+  if (step) return normDeg(Math.round(d / step) * step);
+  const q = Math.round(d / 90) * 90;
+  return normDeg(Math.abs(d - q) <= 4 ? q : d);
+}
+/** Where a point stored relative to the box's top-left ends up when the box is turned (for drawing). */
+export const rotatePoint = rotate;
 
 export const outlineOf = (shape: ShapeKind): Box["outline"] =>
   shape === "ellipse" ? "ellipse" : shape === "diamond" ? "diamond" : POLYGONS[shape] ? "poly" : "rect";
 
 /** The outline box of a shape. */
-export const shapeBox = (s: { shape: ShapeKind; x: number; y: number; w: number; h: number }): Box => ({
+export const shapeBox = (s: { shape: ShapeKind; x: number; y: number; w: number; h: number; rotation?: number | null }): Box => ({
   x: s.x, y: s.y, w: s.w, h: s.h, outline: outlineOf(s.shape), ...(POLYGONS[s.shape] && s.shape !== "diamond" ? { poly: POLYGONS[s.shape] } : {}),
+  ...(s.rotation ? { rot: s.rotation } : {}),
 });
 
 const polyPoints = (b: Box): Pt[] => (b.poly ?? []).map(([u, v]) => ({ x: b.x - b.w / 2 + u * b.w, y: b.y - b.h / 2 + v * b.h }));
 
 /** The point on the box's outline in the direction of `toward`, pushed out by `gap`. */
 export function boundaryPoint(b: Box, toward: Pt, gap = 0): Pt {
+  if (b.rot) return toWorld(b, boundaryPoint({ ...b, rot: null }, toLocal(b, toward), gap));
   const dx = toward.x - b.x;
   const dy = toward.y - b.y;
   const len = Math.hypot(dx, dy);
@@ -325,8 +380,9 @@ export function linkPath(a: Box, b: Box, route: Route = "straight", gap = 4): Li
     return { d: `M${r1(x1)},${r1(y1)} L${r1(x2)},${r1(y2)}`, x1, y1, x2, y2, startDir: { x: -d.x, y: -d.y }, endDir: d, mid: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 } };
   }
   // leave and enter through the sides facing each other
-  const gapX = Math.abs(b.x - a.x) - (a.w + b.w) / 2;
-  const gapY = Math.abs(b.y - a.y) - (a.h + b.h) / 2;
+  const A = aabb(a), B = aabb(b);
+  const gapX = Math.abs(b.x - a.x) - (A.w + B.w) / 2;
+  const gapY = Math.abs(b.y - a.y) - (A.h + B.h) / 2;
   const horiz = gapX >= gapY;
   const sx = horiz ? Math.sign(b.x - a.x) || 1 : 0, sy = horiz ? 0 : Math.sign(b.y - a.y) || 1;
   const far = 1e5;
@@ -377,6 +433,7 @@ export function segDist(p: Pt, a: Pt, b: Pt): number {
 
 /** Is the point inside the item's outline (with a little slack)? */
 export function hitBox(b: Box, p: Pt, slack = 4): boolean {
+  if (b.rot) return hitBox({ ...b, rot: null }, toLocal(b, p), slack);
   const dx = Math.abs(p.x - b.x), dy = Math.abs(p.y - b.y);
   const hw = b.w / 2 + slack, hh = b.h / 2 + slack;
   if (b.outline === "ellipse") return (dx * dx) / (hw * hw) + (dy * dy) / (hh * hh) <= 1;
@@ -430,6 +487,23 @@ export const TEXT_INSET: Partial<Record<ShapeKind, [number, number, number, numb
   cylinder: [0.06, 0.24, 0.06, 0.1],
 };
 
+/** Like resizeBox for a turned item: the drag is read along the item's own sides, and the opposite corner stays put. */
+export function resizeTurned(
+  box: { x: number; y: number; w: number; h: number },
+  rot: number | null | undefined,
+  handle: "nw" | "ne" | "sw" | "se",
+  dx: number,
+  dy: number,
+  keepAspect = false,
+  min: { w: number; h: number } = MIN_SHAPE,
+): { x: number; y: number; w: number; h: number } {
+  if (!rot) return resizeBox(box, handle, dx, dy, keepAspect, min);
+  const d = rotate(dx, dy, -rot);
+  const r = resizeBox({ x: 0, y: 0, w: box.w, h: box.h }, handle, d.x, d.y, keepAspect, min);
+  const o = rotate(r.x, r.y, rot);
+  return { x: box.x + o.x, y: box.y + o.y, w: r.w, h: r.h };
+}
+
 /** New centre and size when a corner handle is dragged by (dx, dy) in map units. */
 export function resizeBox(
   box: { x: number; y: number; w: number; h: number },
@@ -459,14 +533,15 @@ export function linksTouching(links: readonly BoardLink[], ids: ReadonlySet<stri
 
 // ---------------------------------------------------------------- arranging
 
-export interface Rect { id?: string; x: number; y: number; w: number; h: number }
+export interface Rect { id?: string; x: number; y: number; w: number; h: number; rot?: number | null }
 export interface Guide { axis: "x" | "y"; at: number; from: number; to: number }
 
 /**
  * Smart guides: nudges a moving box so its edges or centre line up with nearby boxes. Returns the
  * correction to add and the guide lines to draw.
  */
-export function snapMove(moving: Rect, others: readonly Rect[], threshold: number): { dx: number; dy: number; guides: Guide[] } {
+export function snapMove(movingIn: Rect, othersIn: readonly Rect[], threshold: number): { dx: number; dy: number; guides: Guide[] } {
+  const moving = aabb(movingIn), others = othersIn.map(aabb);
   const xs = (r: Rect) => [r.x - r.w / 2, r.x, r.x + r.w / 2];
   const ys = (r: Rect) => [r.y - r.h / 2, r.y, r.y + r.h / 2];
   let best = { x: { d: Infinity, at: 0 }, y: { d: Infinity, at: 0 } };
@@ -500,7 +575,8 @@ export const ALIGN_MODES = ["left", "hcenter", "right", "top", "vcenter", "botto
 export type AlignMode = (typeof ALIGN_MODES)[number];
 
 /** New centres that line the boxes up along one edge or centre line of their common bounds. */
-export function alignBoxes(boxes: readonly (Rect & { id: string })[], mode: AlignMode): { id: string; x: number; y: number }[] {
+export function alignBoxes(boxesIn: readonly (Rect & { id: string })[], mode: AlignMode): { id: string; x: number; y: number }[] {
+  const boxes = boxesIn.map(aabb);
   if (boxes.length < 2) return boxes.map(({ id, x, y }) => ({ id, x, y }));
   const b = boundsOf(boxes);
   return boxes.map((r) => {
@@ -516,7 +592,8 @@ export function alignBoxes(boxes: readonly (Rect & { id: string })[], mode: Alig
 }
 
 /** Spreads the boxes so the gaps between them are equal (the outermost two stay put). */
-export function distributeBoxes(boxes: readonly (Rect & { id: string })[], axis: "h" | "v"): { id: string; x: number; y: number }[] {
+export function distributeBoxes(boxesIn: readonly (Rect & { id: string })[], axis: "h" | "v"): { id: string; x: number; y: number }[] {
+  const boxes = boxesIn.map(aabb);
   const out = boxes.map(({ id, x, y }) => ({ id, x, y }));
   if (boxes.length < 3) return out;
   const pos = (r: Rect) => (axis === "h" ? r.x : r.y);
@@ -537,7 +614,8 @@ export function distributeBoxes(boxes: readonly (Rect & { id: string })[], axis:
 
 export function boundsOf(boxes: readonly Rect[]): { minX: number; minY: number; maxX: number; maxY: number } {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const r of boxes) {
+  for (const b of boxes) {
+    const r = aabb(b);
     minX = Math.min(minX, r.x - r.w / 2); maxX = Math.max(maxX, r.x + r.w / 2);
     minY = Math.min(minY, r.y - r.h / 2); maxY = Math.max(maxY, r.y + r.h / 2);
   }
@@ -647,4 +725,119 @@ export function cloneItems(items: readonly BoardItem[], mapId: string, at: Pt, z
     if (l.kind === "link" && ids.has(l.fromId) && ids.has(l.toId)) out.push({ ...l, id: newId(), mapId, fromId: ids.get(l.fromId)!, toId: ids.get(l.toId)! });
   }
   return out;
+}
+
+// ---------------------------------------------------------------- tables
+
+export const MAX_TABLE_ROWS = 40;
+export const MAX_TABLE_COLS = 16;
+export const MAX_CELL_TEXT = 1000;
+export const MAX_TABLE_CHARS = 200_000;
+export const MIN_COL = 40;
+
+/** A table: its cells row by row, whether the first row is a header, and each column's share of the width. */
+export interface Table {
+  rows: string[][];
+  header: boolean;
+  /** Column widths as fractions adding up to 1. */
+  cols: number[];
+}
+
+const evenCols = (n: number) => Array.from({ length: n }, () => 1 / n);
+
+export function newTable(rows = 3, cols = 3, header = true): Table {
+  rows = clamp(Math.round(rows), 1, MAX_TABLE_ROWS);
+  cols = clamp(Math.round(cols), 1, MAX_TABLE_COLS);
+  return { rows: Array.from({ length: rows }, () => Array.from({ length: cols }, () => "")), header, cols: evenCols(cols) };
+}
+
+/** Reads stored cells, repairing anything out of range. Null when it is not a table at all. */
+export function parseTable(v: unknown): Table | null {
+  if (typeof v !== "string" || v.length > MAX_TABLE_CHARS) return null;
+  let o: unknown;
+  try {
+    o = JSON.parse(v);
+  } catch {
+    return null;
+  }
+  if (!o || typeof o !== "object" || !Array.isArray((o as { r?: unknown }).r)) return null;
+  const raw = (o as { r: unknown[] }).r.slice(0, MAX_TABLE_ROWS);
+  const n = clamp(Math.max(1, ...raw.map((row) => (Array.isArray(row) ? row.length : 0))), 1, MAX_TABLE_COLS);
+  if (!raw.length) return null;
+  const rows = raw.map((row) => Array.from({ length: n }, (_, i) => {
+    const c = Array.isArray(row) ? row[i] : "";
+    return typeof c === "string" ? c.slice(0, MAX_CELL_TEXT) : "";
+  }));
+  const w = (o as { w?: unknown }).w;
+  let cols = Array.isArray(w) && w.length === n && w.every((x) => typeof x === "number" && Number.isFinite(x) && x > 0) ? (w as number[]) : evenCols(n);
+  const sum = cols.reduce((a, b) => a + b, 0);
+  cols = cols.map((x) => x / sum);
+  return { rows, header: (o as { h?: unknown }).h !== false, cols };
+}
+
+export function encodeTable(t: Table): string {
+  const r4 = (x: number) => Math.round(x * 10000) / 10000;
+  return JSON.stringify({ r: t.rows, h: t.header, w: t.cols.map(r4) });
+}
+
+export const tableOf = (s: { cells?: string | null }): Table => parseTable(s.cells) ?? newTable();
+
+/** Sets one cell. */
+export function setCell(t: Table, row: number, col: number, text: string): Table {
+  if (!t.rows[row] || col < 0 || col >= t.cols.length) return t;
+  return { ...t, rows: t.rows.map((r, i) => (i === row ? r.map((c, j) => (j === col ? text.slice(0, MAX_CELL_TEXT) : c)) : r)) };
+}
+
+/** Adds an empty row at index `at` (default: at the end). */
+export function addRow(t: Table, at = t.rows.length): Table {
+  if (t.rows.length >= MAX_TABLE_ROWS) return t;
+  const rows = [...t.rows];
+  rows.splice(clamp(at, 0, rows.length), 0, t.cols.map(() => ""));
+  return { ...t, rows };
+}
+
+/** Adds an empty column at index `at` (default: at the end); the new column takes an even share of the width. */
+export function addCol(t: Table, at = t.cols.length): Table {
+  if (t.cols.length >= MAX_TABLE_COLS) return t;
+  const i = clamp(at, 0, t.cols.length);
+  const share = 1 / (t.cols.length + 1);
+  const cols = t.cols.map((c) => c * (1 - share));
+  cols.splice(i, 0, share);
+  return { ...t, cols, rows: t.rows.map((r) => { const n = [...r]; n.splice(i, 0, ""); return n; }) };
+}
+
+export function removeRow(t: Table, at: number): Table {
+  if (t.rows.length <= 1 || !t.rows[at]) return t;
+  return { ...t, rows: t.rows.filter((_, i) => i !== at) };
+}
+
+export function removeCol(t: Table, at: number): Table {
+  if (t.cols.length <= 1 || at < 0 || at >= t.cols.length) return t;
+  const cols = t.cols.filter((_, i) => i !== at);
+  const sum = cols.reduce((a, b) => a + b, 0);
+  return { ...t, cols: cols.map((c) => c / sum), rows: t.rows.map((r) => r.filter((_, i) => i !== at)) };
+}
+
+/** Moves the border after column `i` by `dx` map units in a table `width` wide (neither column gets narrower than MIN_COL). */
+export function resizeCol(t: Table, i: number, dx: number, width: number): Table {
+  if (i < 0 || i >= t.cols.length - 1 || width <= 0) return t;
+  const a = t.cols[i]! * width, b = t.cols[i + 1]! * width;
+  const d = clamp(dx, MIN_COL - a, b - MIN_COL);
+  const cols = [...t.cols];
+  cols[i] = (a + d) / width;
+  cols[i + 1] = (b - d) / width;
+  return { ...t, cols };
+}
+
+/** A table as tab-separated text (for search and for pasting elsewhere). */
+export const tableText = (t: Table) => t.rows.map((r) => r.join("\t")).join("\n");
+
+/** Tab-separated text (e.g. copied from a spreadsheet) as a table; null if it is not tabular. */
+export function tableFromText(text: string): Table | null {
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  if (lines.length < 1 || !lines.some((l) => l.includes("\t"))) return null;
+  const rows = lines.slice(0, MAX_TABLE_ROWS).map((l) => l.split("\t").slice(0, MAX_TABLE_COLS).map((c) => c.trim().slice(0, MAX_CELL_TEXT)));
+  const n = Math.max(...rows.map((r) => r.length));
+  if (n < 2) return null;
+  return { rows: rows.map((r) => Array.from({ length: n }, (_, i) => r[i] ?? "")), header: true, cols: evenCols(n) };
 }

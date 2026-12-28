@@ -621,6 +621,14 @@
       "search": {
         "k": "⌘F",
         "d": "Panoda ara"
+      },
+      "rotate": {
+        "k": "⇧⌘R · yuvarlak tutamaç",
+        "d": "90° döndür · serbest döndürmek için öğenin altındaki tutamacı sürükle"
+      },
+      "table": {
+        "k": "B · hücrede Tab",
+        "d": "Tablo ekle · sonraki hücreye geç (sondan sonra yeni satır)"
       }
     },
     "tpl": {
@@ -668,7 +676,8 @@
       "shapes": "Şekiller",
       "pen": "Kalem",
       "eraser": "Silgi",
-      "ink": "Çizim"
+      "ink": "Çizim",
+      "table": "Tablo"
     },
     "placeHint": "{{shape}} eklemek için tahtada bir yere tıkla. Esc ile vazgeç.",
     "linkStart": "Bir şeklin veya düğümün üzerine basıp diğerine sürükle (ya da önce birine, sonra diğerine tıkla).",
@@ -880,6 +889,22 @@
         "first": "İlk düşünce"
       }
     },
-    "boardTemplates": "Pano şablonları:"
+    "boardTemplates": "Pano şablonları:",
+    "rotateHint": "Döndürmek için sürükle (Shift: 15° adım)",
+    "rotate90": "90° döndür",
+    "straighten": "Düzelt",
+    "table": {
+      "menu": "Tablo",
+      "at": "Satır {{row}}, sütun {{col}}",
+      "rowAbove": "Üste satır ekle",
+      "rowBelow": "Alta satır ekle",
+      "colLeft": "Sola sütun ekle",
+      "colRight": "Sağa sütun ekle",
+      "deleteRow": "Satırı sil",
+      "deleteCol": "Sütunu sil",
+      "header": "Başlık satırı",
+      "evenCols": "Sütunları eşitle",
+      "resizeCol": "Sütun genişliğini değiştirmek için sürükle"
+    }
   }
 }
