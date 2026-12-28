@@ -1,0 +1,37 @@
+name: Keep sync server awake
+
+# Free Supabase projects pause after about a week without database activity.
+# This runs one small read every three days so sync keeps working.
+# It uses the public publishable key (the same one the app ships with). That key
+# may not read the table, so Postgres answers "permission denied" (42501): the
+# request still reaches the database, which is what counts. Set two secrets:
+# SUPABASE_URL and SUPABASE_ANON_KEY.
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query the database
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::error::Set the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets."
+            exit 1
+          fi
+          body=$(curl -s -w " HTTP %{http_code}" --retry 3 --retry-delay 10 \
+            -H "apikey: $KEY" "$URL/rest/v1/records?select=record_id&limit=1")
+          echo "$body"
+          case "$body" in
+            *"HTTP 200"* | *'"42501"'*) echo "Database answered." ;;
+            *) echo "::error::The database did not answer."; exit 1 ;;
+          esac
