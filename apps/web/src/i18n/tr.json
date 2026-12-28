@@ -633,6 +633,10 @@
       "table": {
         "k": "B · hücrede Tab",
         "d": "Tablo ekle · sonraki hücreye geç (sondan sonra yeni satır)"
+      },
+      "comment": {
+        "k": "C",
+        "d": "Yorum: bir yere ya da öğeye tıkla; taşımak için iğneyi sürükle"
       }
     },
     "tpl": {
@@ -681,7 +685,8 @@
       "pen": "Kalem",
       "eraser": "Silgi",
       "ink": "Çizim",
-      "table": "Tablo"
+      "table": "Tablo",
+      "comment": "Yorum"
     },
     "placeHint": "{{shape}} eklemek için tahtada bir yere tıkla. Esc ile vazgeç.",
     "linkStart": "Bir şeklin veya düğümün üzerine basıp diğerine sürükle (ya da önce birine, sonra diğerine tıkla).",
@@ -909,6 +914,24 @@
       "header": "Başlık satırı",
       "evenCols": "Sütunları eşitle",
       "resizeCol": "Sütun genişliğini değiştirmek için sürükle"
+    },
+    "cmt": {
+      "title": "Yorum",
+      "list": "Yorumlar",
+      "placeholder": "Yorum ekle…",
+      "reply": "Yanıtla…",
+      "send": "Gönder",
+      "resolve": "Çözüldü",
+      "reopen": "Yeniden aç",
+      "resolvedTag": "Çözüldü",
+      "deleteThread": "Diziyi sil",
+      "deleted": "Yorum silindi (geri almak için ⌘Z)",
+      "edited": "düzenlendi",
+      "replies_one": "{{count}} yanıt",
+      "replies_other": "{{count}} yanıt",
+      "none": "Henüz yorum yok. Yorum aracını (C) seçip bir yere ya da bir öğeye tıkla, yorum oraya iğnelenir.",
+      "showPins": "Panoda göster",
+      "showResolved": "Çözülenleri göster"
     }
   }
 }

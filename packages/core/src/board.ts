@@ -8,7 +8,7 @@
 export const SHAPES = [
   "sticky", "rect", "round", "ellipse", "diamond", "text",
   "triangle", "hexagon", "star", "parallelogram", "bubble", "blockArrow", "cylinder",
-  "frame", "image", "ink", "stamp", "table",
+  "frame", "image", "ink", "stamp", "table", "comment",
 ] as const;
 export type ShapeKind = (typeof SHAPES)[number];
 /** Shapes drawn as an outline (an SVG path) with text inside. */
@@ -16,9 +16,9 @@ export const GEO_SHAPES = ["rect", "round", "ellipse", "diamond", "triangle", "h
 export type GeoShape = (typeof GEO_SHAPES)[number];
 export const isGeo = (k: ShapeKind): k is GeoShape => (GEO_SHAPES as readonly string[]).includes(k);
 /** Items whose text the user types into (images, drawings and stamps have none; a frame's text is its title). */
-export const hasText = (k: ShapeKind) => k !== "image" && k !== "ink" && k !== "stamp" && k !== "table";
+export const hasText = (k: ShapeKind) => k !== "image" && k !== "ink" && k !== "stamp" && k !== "table" && k !== "comment";
 /** Items that can be turned (frames stay square to the board so their contents stay inside). */
-export const canRotate = (k: ShapeKind) => k !== "frame";
+export const canRotate = (k: ShapeKind) => k !== "frame" && k !== "comment";
 /** Items that keep their proportions when resized. */
 export const keepsAspect = (k: ShapeKind) => k === "image" || k === "stamp";
 
@@ -77,12 +77,13 @@ export const SHAPE_DEFAULT_SIZE: Record<ShapeKind, { w: number; h: number }> = {
   ink: { w: 100, h: 100 },
   stamp: { w: 64, h: 64 },
   table: { w: 360, h: 120 },
+  comment: { w: 40, h: 40 },
 };
 
 export const SHAPE_DEFAULT_COLOR: Record<ShapeKind, ShapeColor> = {
   sticky: "yellow", rect: "blue", round: "teal", ellipse: "purple", diamond: "orange", text: "white",
   triangle: "green", hexagon: "teal", star: "yellow", parallelogram: "pink", bubble: "white", blockArrow: "orange", cylinder: "gray",
-  frame: "gray", image: "gray", ink: "white", stamp: "yellow", table: "blue",
+  frame: "gray", image: "gray", ink: "white", stamp: "yellow", table: "blue", comment: "orange",
 };
 
 export interface BoardShape {
@@ -129,6 +130,13 @@ export interface BoardShape {
   rotation?: number | null;
   /** A table's cells (see encodeTable). */
   cells?: string | null;
+  /** A comment's messages (see encodeThread). */
+  thread?: string | null;
+  resolved?: boolean;
+  /** The item a comment is pinned to, and where on it (from its centre, along its own sides). */
+  anchorId?: string | null;
+  ox?: number | null;
+  oy?: number | null;
 }
 
 export interface BoardLink {
@@ -208,6 +216,15 @@ export function parseShape(r: Record<string, unknown>): BoardShape | null {
     brush: shape === "ink" ? maybe(BRUSHES, r.brush) : null,
     rotation: canRotate(shape) && typeof r.rotation === "number" && Number.isFinite(r.rotation) ? normDeg(r.rotation) || null : null,
     cells: shape === "table" ? (str(r.cells, MAX_TABLE_CHARS) && parseTable(r.cells) ? (r.cells as string) : null) : null,
+    ...(shape === "comment"
+      ? {
+          thread: str(r.thread, MAX_THREAD_CHARS),
+          resolved: r.resolved === true,
+          anchorId: str(r.anchorId, 64),
+          ox: typeof r.ox === "number" && Number.isFinite(r.ox) ? clamp(r.ox, -MAX_SHAPE, MAX_SHAPE) : null,
+          oy: typeof r.oy === "number" && Number.isFinite(r.oy) ? clamp(r.oy, -MAX_SHAPE, MAX_SHAPE) : null,
+        }
+      : {}),
   };
   return s;
 }
@@ -840,4 +857,70 @@ export function tableFromText(text: string): Table | null {
   const n = Math.max(...rows.map((r) => r.length));
   if (n < 2) return null;
   return { rows: rows.map((r) => Array.from({ length: n }, (_, i) => r[i] ?? "")), header: true, cols: evenCols(n) };
+}
+
+// ---------------------------------------------------------------- comments
+
+export const MAX_COMMENT_TEXT = 2000;
+export const MAX_COMMENT_MSGS = 200;
+export const MAX_THREAD_CHARS = 450_000;
+
+export interface CommentMsg {
+  id: string;
+  text: string;
+  /** When it was written (ms). */
+  at: number;
+  /** When it was last changed, if it was. */
+  edited?: number;
+}
+
+/** Reads a comment's stored messages, skipping anything malformed. */
+export function parseThread(v: unknown): CommentMsg[] {
+  if (typeof v !== "string" || v.length > MAX_THREAD_CHARS) return [];
+  let o: unknown;
+  try {
+    o = JSON.parse(v);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(o)) return [];
+  const out: CommentMsg[] = [];
+  for (const m of o.slice(0, MAX_COMMENT_MSGS)) {
+    if (!m || typeof m !== "object") continue;
+    const { id, text, at, edited } = m as Record<string, unknown>;
+    if (typeof id !== "string" || typeof text !== "string" || typeof at !== "number" || !Number.isFinite(at)) continue;
+    out.push({ id: id.slice(0, 64), text: text.slice(0, MAX_COMMENT_TEXT), at, ...(typeof edited === "number" && Number.isFinite(edited) ? { edited } : {}) });
+  }
+  return out;
+}
+
+export const encodeThread = (msgs: readonly CommentMsg[]) => JSON.stringify(msgs.slice(0, MAX_COMMENT_MSGS));
+
+export function addMessage(msgs: readonly CommentMsg[], id: string, text: string, at: number): CommentMsg[] {
+  const t = text.trim().slice(0, MAX_COMMENT_TEXT);
+  if (!t || msgs.length >= MAX_COMMENT_MSGS) return [...msgs];
+  return [...msgs, { id, text: t, at }];
+}
+
+export function editMessage(msgs: readonly CommentMsg[], id: string, text: string, at: number): CommentMsg[] {
+  const t = text.trim().slice(0, MAX_COMMENT_TEXT);
+  return msgs.map((m) => (m.id === id && t && t !== m.text ? { ...m, text: t, edited: at } : m));
+}
+
+export const deleteMessage = (msgs: readonly CommentMsg[], id: string): CommentMsg[] => msgs.filter((m) => m.id !== id);
+
+/**
+ * Where a comment pin sits: on its item (moving and turning with it) when it has one, otherwise
+ * at its own stored spot.
+ */
+export function commentPos(c: { x: number; y: number; ox?: number | null; oy?: number | null }, anchor?: { x: number; y: number; rotation?: number | null } | null): Pt {
+  if (!anchor || c.ox == null || c.oy == null) return { x: c.x, y: c.y };
+  const o = rotate(c.ox, c.oy, anchor.rotation ?? 0);
+  return { x: anchor.x + o.x, y: anchor.y + o.y };
+}
+
+/** The offset to store when pinning a comment at map point p onto an item. */
+export function commentOffset(p: Pt, anchor: { x: number; y: number; rotation?: number | null }): { ox: number; oy: number } {
+  const o = rotate(p.x - anchor.x, p.y - anchor.y, -(anchor.rotation ?? 0));
+  return { ox: Math.round(o.x * 10) / 10, oy: Math.round(o.y * 10) / 10 };
 }

@@ -633,6 +633,10 @@
       "table": {
         "k": "B · Tab in a cell",
         "d": "Add a table · go to the next cell (a new row after the last)"
+      },
+      "comment": {
+        "k": "C",
+        "d": "Comment: click anywhere or on an item; drag a pin to move it"
       }
     },
     "tpl": {
@@ -681,7 +685,8 @@
       "pen": "Pen",
       "eraser": "Eraser",
       "ink": "Drawing",
-      "table": "Table"
+      "table": "Table",
+      "comment": "Comment"
     },
     "placeHint": "Click anywhere on the board to place a {{shape}}. Esc cancels.",
     "linkStart": "Press on a shape or node and drag to another one (or click one, then the other).",
@@ -909,6 +914,24 @@
       "header": "Header row",
       "evenCols": "Even column widths",
       "resizeCol": "Drag to change the column width"
+    },
+    "cmt": {
+      "title": "Comment",
+      "list": "Comments",
+      "placeholder": "Add a comment…",
+      "reply": "Reply…",
+      "send": "Send",
+      "resolve": "Resolve",
+      "reopen": "Reopen",
+      "resolvedTag": "Resolved",
+      "deleteThread": "Delete thread",
+      "deleted": "Comment deleted (⌘Z to undo)",
+      "edited": "edited",
+      "replies_one": "{{count}} reply",
+      "replies_other": "{{count}} replies",
+      "none": "No comments yet. Pick the comment tool (C) and click anywhere, or on an item to pin it there.",
+      "showPins": "Show on board",
+      "showResolved": "Show resolved"
     }
   }
 }

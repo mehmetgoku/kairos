@@ -9,6 +9,7 @@ import {
   type BoardLink,
   type BoardShape,
   type Box,
+  type CommentMsg,
   type Brush,
   type FontId,
   type GeoShape,
@@ -42,6 +43,13 @@ import {
   VALIGNS,
   aabb,
   addCol,
+  addMessage,
+  commentOffset,
+  commentPos,
+  deleteMessage,
+  editMessage,
+  encodeThread,
+  parseThread,
   addRow,
   alignBoxes,
   arrowHead,
@@ -102,6 +110,7 @@ import { FONT_CSS, INK_DARK, LINK_DEFAULT, MIND_HEX, SHAPE_HEX, STICKY_HEX } fro
 import { imageToDataUrl } from "./board/image";
 import { BOARD_TEMPLATES, type BoardTemplate, buildTemplate } from "./board/templates";
 import { type Scene, renderScenePng } from "./board/exportPng";
+import { CommentThread } from "./board/CommentThread";
 
 export { FONT_CSS, MIND_HEX, SHAPE_HEX } from "./board/colors";
 
@@ -113,7 +122,8 @@ const SHAPE_ICON: Record<GeoShape, IconName> = {
   star: "star", parallelogram: "parallelogram", bubble: "bubble", blockArrow: "blockArrow", cylinder: "cylinder",
 };
 /** Single-key tools, as on other whiteboards (only while nothing is selected, since typing edits the selection). */
-const KEY_TOOLS: Record<string, Tool> = { v: "select", h: "hand", n: "sticky", t: "text", r: "rect", o: "ellipse", l: "link", p: "pen", e: "eraser", f: "frame", b: "table" };
+const KEY_TOOLS: Record<string, Tool> = { v: "select", h: "hand", n: "sticky", t: "text", r: "rect", o: "ellipse", l: "link", p: "pen", e: "eraser", f: "frame", b: "table", c: "comment" };
+const COMMENTS_KEY = "kairos.mm.comments";
 /** Items whose height grows with what is typed in them. */
 const grows = (k: ShapeKind) => (hasText(k) && k !== "frame") || k === "table";
 const WIDTHS = [1, 2, 4, 6, 8] as const;
@@ -167,7 +177,7 @@ const tint = (hex: string, pct = 16) => `color-mix(in srgb, ${hex} ${pct}%, rgba
 const NO_ITEMS: BoardItem[] = [];
 
 export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems = NO_ITEMS }: { mapId: string; title: string; nodes: MindNode[]; items?: BoardItem[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const canvasRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const nodeEls = useRef(new Map<string, HTMLDivElement>());
@@ -213,6 +223,12 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   const [guides, setGuides] = useState<Guide[]>([]);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; at: Pt; on: string | null } | null>(null);
   const [search, setSearch] = useState<{ q: string; i: number } | null>(null);
+  /** The comment thread that is open, whether pins show on the board, and whether resolved ones do too. */
+  const [openCmt, setOpenCmt] = useState<string | null>(null);
+  const [showCmts, setShowCmts] = useState(() => localStorage.getItem(COMMENTS_KEY) !== "0");
+  const [showResolved, setShowResolved] = useState(false);
+  const [pinLive, setPinLive] = useState<{ id: string } & Pt | null>(null);
+  const freshCmt = useRef<string | null>(null);
   const [miniOn, setMiniOn] = useState(() => localStorage.getItem("kairos.mm.minimap") === "1");
   const [gridOn, setGridOn] = useState(() => localStorage.getItem("kairos.mm.grid") !== "0");
   const [present, setPresent] = useState<number | null>(null);
@@ -284,9 +300,11 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
   }, [kids]);
   const root = layout.rootId ? byId.get(layout.rootId) ?? null : null;
   const shapes = useMemo(
-    () => items.filter((i): i is BoardShape => i.kind === "shape" && !erased.has(i.id)).sort((a, b) => a.z - b.z),
+    () => items.filter((i): i is BoardShape => i.kind === "shape" && i.shape !== "comment" && !erased.has(i.id)).sort((a, b) => a.z - b.z),
     [items, erased],
   );
+  /** Comment threads pinned on the board (not shapes: they are not selected, moved, exported or snapped to). */
+  const comments = useMemo(() => items.filter((i): i is BoardShape => i.kind === "shape" && i.shape === "comment").sort((a, b) => a.z - b.z), [items]);
   const frames = useMemo(() => shapes.filter((s) => s.shape === "frame"), [shapes]);
   /** Frames in reading order (rows top to bottom, left to right in a row): the order of the frame list and presentations. */
   const frameList = useMemo(() => {
@@ -423,6 +441,79 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     setView({ k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k });
   }, []);
   /** Brings an item to the middle of the screen (zooming in if it would be too small to read). */
+  // ---------- comments ----------
+  /** Where a comment pin is drawn: on its item when it has one. */
+  const pinAt = (c: BoardShape): Pt => {
+    if (pinLive?.id === c.id) return pinLive;
+    const a = c.anchorId ? shapeOf(c.anchorId) : undefined;
+    if (a) {
+      const r = shapeRect(a);
+      return commentPos(c, { x: r.x, y: r.y, rotation: rotOf(a) });
+    }
+    const n = c.anchorId ? layout.placed.get(c.anchorId) : undefined;
+    return commentPos(c, n ? { x: n.x, y: n.y } : null);
+  };
+  /** Pins a comment at p, onto the item there if there is one. */
+  const pinFields = (p: Pt): NodePatch => {
+    const on = itemAt(p);
+    const a = on ? shapeOf(on) : undefined;
+    const n = on && !a ? layout.placed.get(on) : undefined;
+    const anchor = a ? { x: a.x, y: a.y, rotation: a.rotation } : n ? { x: n.x, y: n.y } : null;
+    return { x: Math.round(p.x), y: Math.round(p.y), anchorId: anchor ? on : null, ...(anchor ? commentOffset(p, anchor) : { ox: null, oy: null }) };
+  };
+  const addComment = (p: Pt) => {
+    const c = makeShape("comment", p, { thread: "[]", resolved: false, ...pinFields(p) });
+    spawnItem(c, false, false);
+    freshCmt.current = c.id;
+    setSelection([]);
+    setOpenCmt(c.id);
+  };
+  /** Closes the open thread; a new comment left without a message is dropped again. */
+  const closeComment = () => {
+    const id = openCmt;
+    setOpenCmt(null);
+    if (!id || freshCmt.current !== id) return;
+    freshCmt.current = null;
+    const c = itemById.get(id);
+    if (c?.kind === "shape" && parseThread(c.thread).length) return;
+    const last = history.current.past[history.current.past.length - 1];
+    if (last?.redo[0]?.id === id) history.current.past.pop();
+    bump((x) => x + 1);
+    setGhostItems((gs) => gs.filter((g) => g.id !== id));
+    void settled(id).then(() => patchNode(id, { deletedAt: Date.now() }));
+  };
+  const setThread = (c: BoardShape, msgs: CommentMsg[]) => {
+    if (freshCmt.current === c.id && msgs.length) {
+      // the first message is part of making the comment: one undo removes both
+      freshCmt.current = null;
+      const thread = encodeThread(msgs);
+      setGhostItems((gs) => gs.map((g) => (g.id === c.id ? { ...g, thread } : g)));
+      setOptim((m) => new Map(m).set(c.id, { ...m.get(c.id), thread }));
+      void settled(c.id).then(() => patchNode(c.id, { thread }));
+      return;
+    }
+    void change(c.id, { thread: encodeThread(msgs) });
+  };
+  const openThread = (id: string) => {
+    const c = itemById.get(id);
+    if (c?.kind !== "shape") return;
+    const p = pinAt(c);
+    const el = canvasRef.current;
+    if (el) {
+      const k = Math.max(viewRef.current.k, 0.8);
+      setView({ k, x: el.clientWidth / 2 - 170 - k * p.x, y: el.clientHeight / 2 - k * p.y });
+    }
+    if (c.resolved) setShowResolved(true);
+    setMenu(null);
+    setOpenCmt(id);
+  };
+  const toggleShowCmts = () =>
+    setShowCmts((v) => {
+      localStorage.setItem(COMMENTS_KEY, v ? "0" : "1");
+      if (v) setOpenCmt(null);
+      return !v;
+    });
+
   const centerOn = (id: string) => {
     const el = canvasRef.current;
     const b = boxOf(id);
@@ -723,8 +814,16 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     for (const l of linksTouching(links, gone)) gone.add(l.id);
     const now = Date.now();
     const all = [...gone];
+    // comments on deleted items stay where they are
+    const unpin = comments.filter((c) => c.anchorId && gone.has(c.anchorId)).map((c) => {
+      const p = pinAt(c);
+      return { id: c.id, undo: { x: c.x, y: c.y, anchorId: c.anchorId, ox: c.ox ?? null, oy: c.oy ?? null }, redo: { x: Math.round(p.x), y: Math.round(p.y), anchorId: null, ox: null, oy: null } };
+    });
     setGhostItems((gs) => gs.filter((g) => !gone.has(g.id)));
-    await run({ undo: all.map((x) => ({ id: x, fields: { deletedAt: null } })), redo: all.map((x) => ({ id: x, fields: { deletedAt: now } })) });
+    await run({
+      undo: [...all.map((x) => ({ id: x, fields: { deletedAt: null } as NodePatch })), ...unpin.map((u) => ({ id: u.id, fields: u.undo }))],
+      redo: [...all.map((x) => ({ id: x, fields: { deletedAt: now } as NodePatch })), ...unpin.map((u) => ({ id: u.id, fields: u.redo }))],
+    });
     setSelected(next);
   };
   const remove = (id: string) => removeMany([id]);
@@ -1214,6 +1313,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     shape?: { id: string; sx: number; sy: number; orig: Rect; moved: boolean; wasSelected: boolean; others: CoreRect[]; mh: number; cell?: [number, number] };
     resize?: { id: string; handle: Handle; sx: number; sy: number; orig: Rect; keep: boolean; rot: number };
     rotate?: { id: string; c: Pt; a0: number; r0: number };
+    pin?: { id: string; sx: number; sy: number; at: Pt; moved: boolean };
     colDrag?: { id: string; i: number; sx: number; sy: number; table: Table; w: number; rot: number };
     link?: { from: string; sx: number; sy: number; moved: boolean; dir?: Dir };
     group?: { sx: number; sy: number; ids: string[]; moved: boolean; clickId: string; wasSelected: boolean; kind: GroupKind; start?: CoreRect; others: CoreRect[] };
@@ -1382,7 +1482,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     if (g.pointers.size === 2) {
       const [a, b] = [...g.pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
       g.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, v: viewRef.current };
-      g.pan = g.node = g.shape = g.resize = g.rotate = g.colDrag = g.link = g.group = g.marquee = g.create = g.ink = g.erase = undefined;
+      g.pan = g.node = g.shape = g.resize = g.rotate = g.colDrag = g.pin = g.link = g.group = g.marquee = g.create = g.ink = g.erase = undefined;
       setTableLive(null);
       clearTimeout(g.hold);
       setDrag(null);
@@ -1423,6 +1523,18 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       e.preventDefault();
       g.erase = new Set(inkAt(mp, 8 / viewRef.current.k));
       setErased(new Set(g.erase));
+      return;
+    }
+    const pinEl = target.closest<HTMLElement>("[data-pin]");
+    if (pinEl) {
+      const c = itemById.get(pinEl.dataset.pin!);
+      if (c?.kind === "shape") g.pin = { id: c.id, sx: p.x, sy: p.y, at: pinAt(c), moved: false };
+      return;
+    }
+    if (tool === "comment") {
+      e.preventDefault();
+      addComment(mp);
+      setTool("select");
       return;
     }
     const rotEl = target.closest<HTMLElement>("[data-rotate]");
@@ -1593,6 +1705,11 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       h = Math.max(h, g.create.kind === "text" ? 40 : 28);
       const sx = mp.x < a.x ? -1 : 1, sy = mp.y < a.y ? -1 : 1;
       setCreating({ kind: g.create.kind, x: a.x + (sx * w) / 2, y: a.y + (sy * h) / 2, w, h });
+    } else if (g.pin) {
+      const pg = g.pin;
+      if (!pg.moved && Math.hypot(p.x - pg.sx, p.y - pg.sy) < 4) return;
+      pg.moved = true;
+      setPinLive({ id: pg.id, x: pg.at.x + (p.x - pg.sx) / k, y: pg.at.y + (p.y - pg.sy) / k });
     } else if (g.rotate) {
       const ro = g.rotate;
       const s = shapeOf(ro.id);
@@ -1700,6 +1817,19 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       }
       setCreating(null);
       setTool("select");
+    } else if (g.pin) {
+      const pg = g.pin;
+      g.pin = undefined;
+      const at = pinLive?.id === pg.id ? { x: pinLive.x, y: pinLive.y } : null;
+      if (pg.moved && at && !cancelled) {
+        const f = pinFields(at);
+        setOptim((m) => new Map(m).set(pg.id, { ...m.get(pg.id), ...f }));
+        void change(pg.id, f);
+      } else if (!pg.moved) {
+        if (openCmt === pg.id) closeComment();
+        else (closeComment(), setOpenCmt(pg.id));
+      }
+      setPinLive(null);
     } else if (g.rotate) {
       const ro = g.rotate;
       g.rotate = undefined;
@@ -2000,6 +2130,62 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
     );
   };
   const nodeDefaultSize = (p?: Placed) => (p?.depth === 0 ? 18 : p?.depth === 1 ? 15 : 14);
+
+  const openCount = comments.filter((c) => !c.resolved && parseThread(c.thread).length).length;
+  const when = (at: number) => new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
+  const commentList = () => {
+    const list = comments.filter((c) => parseThread(c.thread).length && (showResolved || !c.resolved));
+    return (
+      <div className="mm-menu mm-cmtlist" role="menu">
+        <div className="mm-cmtlist-head">
+          <strong>{t("mm.cmt.list")}</strong>
+          <label><input type="checkbox" checked={showCmts} onChange={toggleShowCmts} />{t("mm.cmt.showPins")}</label>
+          <label><input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />{t("mm.cmt.showResolved")}</label>
+        </div>
+        {list.length ? list.map((c) => {
+          const msgs = parseThread(c.thread);
+          return (
+            <button key={c.id} role="menuitem" className={c.resolved ? "resolved" : ""} onClick={() => openThread(c.id)}>
+              <span className="mm-cmtlist-text">{msgs[0]!.text}</span>
+              <span className="mm-cmtlist-meta">
+                {when(msgs[msgs.length - 1]!.at)}
+                {msgs.length > 1 && ` · ${t("mm.cmt.replies", { count: msgs.length - 1 })}`}
+                {c.resolved && ` · ${t("mm.cmt.resolvedTag")}`}
+              </span>
+            </button>
+          );
+        }) : <div className="mm-cmtlist-empty">{t("mm.cmt.none")}</div>}
+      </div>
+    );
+  };
+  const commentPopover = (id: string) => {
+    const c = itemById.get(id);
+    if (c?.kind !== "shape" || c.shape !== "comment") return null;
+    const p = pinAt(c);
+    const el = canvasRef.current;
+    const W = el?.clientWidth ?? 800, H = el?.clientHeight ?? 600;
+    const sx = view.x + p.x * view.k, sy = view.y + p.y * view.k;
+    const left = sx + 330 + 40 > W ? Math.max(8, sx - 330 - 16) : sx + 36;
+    const top = Math.min(Math.max(8, sy - 60), Math.max(8, H - 380));
+    return <CommentThread key={id} comment={c} style={{ left, top }} when={when}
+      onChange={(msgs) => setThread(c, msgs)}
+      onResolve={() => { void change(c.id, { resolved: !c.resolved }); if (!c.resolved && !showResolved) setOpenCmt(null); }}
+      onDelete={() => { setOpenCmt(null); freshCmt.current = null; void removeMany([c.id]); setToast(t("mm.cmt.deleted")); }}
+      onClose={closeComment} />;
+  };
+
+  const renderPin = (c: BoardShape) => {
+    const open = openCmt === c.id;
+    if (!open && (!showCmts || (c.resolved && !showResolved))) return null;
+    const p = pinAt(c);
+    const n = parseThread(c.thread).length;
+    return (
+      <div key={c.id} data-pin={c.id} className={`mm-pin${open ? " open" : ""}${c.resolved ? " resolved" : ""}`}
+        style={{ left: p.x, top: p.y, transform: `scale(${1 / view.k})` }} title={c.resolved ? t("mm.cmt.resolvedTag") : t("mm.cmt.title")}>
+        <span className="mm-pin-b">{c.resolved ? <Icon name="check" size={14} /> : n > 1 ? n : <Icon name="comment" size={14} />}</span>
+      </div>
+    );
+  };
 
   const renderTable = (s: BoardShape, r: Rect, grips: boolean) => {
     const tb = tableLive?.id === s.id ? tableLive.t : tableOf(s);
@@ -2408,6 +2594,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
           </svg>
 
           {shapes.filter((s) => s.shape !== "frame").map(renderShape)}
+          {present == null && comments.map(renderPin)}
 
           {svgBox && (
             <svg className="mm-links" style={{ left: svgBox.x, top: svgBox.y }} width={svgBox.w} height={svgBox.h} aria-hidden="true">
@@ -2551,6 +2738,13 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
         <span className="mm-sep" />
         <button className="mm-icon hide-sm" onClick={() => setSearch((s) => (s ? null : { q: "", i: 0 }))} aria-label={t("mm.searchBoard")} title={`${t("mm.searchBoard")} (⌘F)`} aria-pressed={!!search}><Icon name="search" /></button>
         <div className="mm-menu-wrap">
+          <button className="mm-icon mm-cmt-btn" onClick={() => setMenu(menu === "comments" ? null : "comments")} aria-label={t("mm.cmt.list")} title={t("mm.cmt.list")} aria-expanded={menu === "comments"}>
+            <Icon name="comment" />
+            {openCount > 0 && <span className="mm-badge">{openCount > 99 ? "99+" : openCount}</span>}
+          </button>
+          {menu === "comments" && commentList()}
+        </div>
+        <div className="mm-menu-wrap">
           <button className="mm-icon" onClick={() => setMenu(menu === "frames" ? null : "frames")} aria-label={t("mm.frames")} title={t("mm.frames")} aria-expanded={menu === "frames"}><Icon name="present" /></button>
           {menu === "frames" && (
             <div className="mm-menu mm-framelist" role="menu">
@@ -2590,7 +2784,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
           <button className="mm-icon" onClick={() => setMenu(menu === "help" ? null : "help")} aria-label={t("mm.shortcuts")} aria-expanded={menu === "help"}>?</button>
           {menu === "help" && (
             <div className="mm-menu mm-help">
-              {(["tools", "tab", "enter", "type", "f2", "space", "del", "arrows", "drag", "shapes", "connect", "grow", "multi", "selectAll", "copy", "dup", "group", "lock", "rotate", "order", "snap", "pen", "frames", "table", "search", "pan", "undo", "zoom", "fit"] as const).map((k) => (
+              {(["tools", "tab", "enter", "type", "f2", "space", "del", "arrows", "drag", "shapes", "connect", "grow", "multi", "selectAll", "copy", "dup", "group", "lock", "rotate", "order", "snap", "pen", "frames", "table", "comment", "search", "pan", "undo", "zoom", "fit"] as const).map((k) => (
                 <div key={k} className="mm-help-row"><kbd>{t(`mm.keys.${k}.k`)}</kbd><span>{t(`mm.keys.${k}.d`)}</span></div>
               ))}
             </div>
@@ -2636,7 +2830,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
           <Icon name={isGeo(tool as ShapeKind) ? SHAPE_ICON[tool as GeoShape] : "shapes"} />
         </button>
         {(
-          [["link", "arrow", "L"], ["pen", "pen", "P"], ["frame", "frame", "F"], ["table", "table", "B"]] as [Tool, IconName, string][]
+          [["link", "arrow", "L"], ["pen", "pen", "P"], ["frame", "frame", "F"], ["table", "table", "B"], ["comment", "comment", "C"]] as [Tool, IconName, string][]
         ).map(([tl, icon, k]) => (
           <button key={tl} className={`mm-icon${tool === tl || (tl === "pen" && tool === "eraser") ? " on" : ""}`} aria-pressed={tool === tl}
             aria-label={t(`mm.tool.${tl}`)} title={`${t(`mm.tool.${tl}`)} (${k})`} onClick={() => pickTool(tool === tl ? "select" : tl)}>
@@ -2736,6 +2930,7 @@ export function MindMapEditor({ mapId, title, nodes: stored, items: storedItems 
       {selItem?.kind === "link" && !editing && !linkDraft && tool === "select" && present == null && linkBar(selItem)}
       {selection.length > 1 && !editing && !linkDraft && tool === "select" && !group && !marquee && present == null && multiBar()}
 
+      {openCmt && present == null && commentPopover(openCmt)}
       {ctxMenu && (
         <div className="mm-ui mm-menu mm-ctx" role="menu" style={{ left: Math.min(ctxMenu.x, (canvasRef.current?.clientWidth ?? 0) - 230), top: Math.min(ctxMenu.y, (canvasRef.current?.clientHeight ?? 0) - 330) }}>
           {selection.length > 0 ? (

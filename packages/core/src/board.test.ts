@@ -250,3 +250,37 @@ describe("board v3: rotation and tables", () => {
     expect(V3.tableFromText("just text")).toBeNull();
   });
 });
+
+describe("board v4: comments", () => {
+  const base = { id: "c", kind: "shape", mapId: "m", shape: "comment", x: 10, y: 20 };
+
+  it("parses comment fields only for comments", () => {
+    const c = V3.parseShape({ ...base, thread: "[]", resolved: true, anchorId: "a", ox: 5, oy: -3 });
+    expect(c).toMatchObject({ shape: "comment", resolved: true, anchorId: "a", ox: 5, oy: -3 });
+    expect(V3.hasText("comment")).toBe(false);
+    expect(V3.canRotate("comment")).toBe(false);
+    expect(V3.parseShape({ ...base, shape: "rect", thread: "[]", anchorId: "a" })).not.toHaveProperty("anchorId");
+  });
+
+  it("threads: add, edit, delete, repair", () => {
+    let m = V3.addMessage([], "1", "  hello ", 100);
+    m = V3.addMessage(m, "2", "   ", 200); // empty: ignored
+    m = V3.addMessage(m, "3", "reply", 300);
+    expect(m.map((x) => x.text)).toEqual(["hello", "reply"]);
+    m = V3.editMessage(m, "1", "hello there", 400);
+    expect(m[0]).toEqual({ id: "1", text: "hello there", at: 100, edited: 400 });
+    m = V3.deleteMessage(m, "3");
+    expect(V3.parseThread(V3.encodeThread(m))).toEqual(m);
+    expect(V3.parseThread(JSON.stringify([{ id: 1 }, { id: "x", text: "ok", at: 5 }, null]))).toEqual([{ id: "x", text: "ok", at: 5 }]);
+    expect(V3.parseThread("nope")).toEqual([]);
+  });
+
+  it("pins follow their item, also when it turns", () => {
+    const anchor = { x: 100, y: 100, rotation: 90 };
+    const off = V3.commentOffset({ x: 100, y: 150 }, anchor); // below the centre on screen
+    expect(off.ox).toBeCloseTo(50); // = to the item's own right, since it is turned 90°
+    const moved = V3.commentPos({ x: 0, y: 0, ...off }, { x: 300, y: 300, rotation: 0 });
+    expect(moved).toMatchObject({ x: 350, y: expect.closeTo(300) });
+    expect(V3.commentPos({ x: 7, y: 8, ox: 1, oy: 1 }, null)).toEqual({ x: 7, y: 8 });
+  });
+});

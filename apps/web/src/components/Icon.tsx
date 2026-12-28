@@ -15,6 +15,8 @@ const P: Record<string, ReactElement> = {
   rowBelow: <><rect x="4" y="4" width="16" height="9" rx="1.5" /><path d="M4 8.5h16M12 16v5M9.5 18.5h5" /></>,
   colLeft: <><rect x="11" y="4" width="9" height="16" rx="1.5" /><path d="M15.5 4v16M3 12h5M5.5 9.5v5" /></>,
   colRight: <><rect x="4" y="4" width="9" height="16" rx="1.5" /><path d="M8.5 4v16M16 12h5M18.5 9.5v5" /></>,
+  comment: <path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" />,
+  send: <><path d="M4 12 20 4l-4 16-4-6.5z" /><path d="m12 13.5 8-9.5" /></>,
   tasks: <><circle cx="12" cy="12" r="8.5" /><path d="m8.4 12.3 2.5 2.5 4.7-5.1" /></>,
   habits: <><path d="M4.5 11.5a7.5 7.5 0 0 1 12.9-4.9l2.1 2.1" /><path d="M19.5 4.5v4.2h-4.2" /><path d="M19.5 12.5a7.5 7.5 0 0 1-12.9 4.9l-2.1-2.1" /><path d="M4.5 19.5v-4.2h4.2" /></>,
   notes: <><rect x="5" y="3.5" width="14" height="17" rx="3.5" /><path d="M9 9h6M9 13h6M9 17h3.5" /></>,

@@ -61,7 +61,7 @@ export function useMindMaps(): MapSummary[] | undefined {
       if (k === "node") e.nodes.push(toMindNode(r));
       else if (k === "shape") {
         const sh = parseShape(r);
-        if (sh) e.shapes.push(sh);
+        if (sh && sh.shape !== "comment") e.shapes.push(sh);
       }
       e.last = Math.max(e.last, (r.updatedAt as number) ?? 0);
       byMap.set(r.mapId as string, e);
